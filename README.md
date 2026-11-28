@@ -28,6 +28,8 @@
   &nbsp;&nbsp;|&nbsp;&nbsp;
   <a href="#how-codo-compares">Compare</a>
   &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#faq">FAQ</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
   <a href="CHANGELOG.md">Changelog</a>
   &nbsp;&nbsp;|&nbsp;&nbsp;
   <a href="https://github.com/DomaAI/Codo/releases">Releases</a>
@@ -488,7 +490,7 @@ Found a security problem? See [SECURITY.md](SECURITY.md).
 | `.codo/commands/NAME.md` | Your own slash commands for the project (`~/.config/doma/commands/` for all projects) |
 | `~/.config/doma/settings.json` | Model, effort, language, trusted folders, marathon limits |
 | `~/.config/doma/konta.json` | Connected API accounts |
-| `CODO_LANG=en` or `/lang pl` | Interface language (English and Polish). Other codes such as `de`, `fr`, `ja` keep the English interface and make the agent answer in that language |
+| `CODO_LANG=en` or `/lang pl` | Terminal interface language (English and Polish; the app window speaks 18 languages). Other codes such as `de`, `fr`, `ja` keep the English terminal and make the agent answer in that language |
 | `/effort` or `--effort` | How hard the agent thinks: low, medium, high, xhigh, max |
 
 The configuration folder is called `doma` for compatibility with earlier versions.
@@ -504,6 +506,48 @@ CODO_LANG=pl CODO_FILE=$PWD/codo python3 -m unittest discover -s tests
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). The interface speaks English and Polish (`CODO_LANG`). Some code comments are in Polish;
 English translations are welcome as pull requests.
+
+## FAQ
+
+**What happens when Claude Code says "usage limit reached"?**
+Codo notices the limit message, rests that agent for an hour and continues the same turn on the next
+brain in your order: Codex, Gemini CLI, an API key or a local model. The next brain gets the whole
+conversation, the files you attached and the plan, so you do not start over.
+
+**Do I need a new subscription or an API key?**
+No. Codo drives the official Claude Code, Codex and Gemini CLI tools on the plans you already have.
+API keys and local models are optional extra brains.
+
+**Does Codo proxy my Claude or ChatGPT account?**
+No. Each agent runs as its own command line tool on your computer, signed in the way you signed it in.
+Their sign in stays with each tool, and your requests go straight from that tool to its provider.
+
+**Can it run fully local?**
+Yes. `codo login ollama` or `codo login endpoint http://localhost:8000/v1` (vLLM, llama.cpp server,
+LM Studio), and nothing leaves your machine.
+
+**How is Codo different from running Claude Code and Codex in two terminals?**
+One conversation instead of two, automatic hand over on limits, and real teamwork: agents compare
+answers, split work in separate git copies, review each other and vote.
+
+**Is it safe to let it edit files?**
+It works only in folders you trust, asks before edits and commands in the default `ask` mode, backs
+up every change (`/undo`) and shows every diff in the Changes panel. See [Security](#security).
+
+## Community
+
+- Questions and ideas: [Discussions](https://github.com/DomaAI/Codo/discussions)
+- Bugs and feature requests: [Issues](https://github.com/DomaAI/Codo/issues/new/choose)
+- Want to help? Start with a [good first issue](https://github.com/DomaAI/Codo/labels/good%20first%20issue)
+  and read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+- News: [@aibymadd on X](https://x.com/aibymadd)
+
+<a href="https://star-history.com/#DomaAI/Codo&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=DomaAI/Codo&type=Date&theme=dark">
+    <img src="https://api.star-history.com/svg?repos=DomaAI/Codo&type=Date" width="600" alt="Star history of DomaAI/Codo">
+  </picture>
+</a>
 
 ## License
 
