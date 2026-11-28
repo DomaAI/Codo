@@ -43,7 +43,22 @@
   <a href="https://github.com/DomaAI/Codo/releases"><img src="https://img.shields.io/github/downloads/DomaAI/Codo/total" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/python-3.9%2B-blue" alt="Python 3.9+">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS, Windows, Linux">
+  <a href="https://github.com/DomaAI/Codo/discussions"><img src="https://img.shields.io/github/discussions/DomaAI/Codo?label=discussions" alt="Discussions"></a>
 </p>
+
+<p align="center">
+  <b>English</b> ·
+  <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="README.ja.md">日本語</a> ·
+  <a href="README.es.md">Español</a> ·
+  <a href="README.de.md">Deutsch</a> ·
+  <a href="README.pl.md">Polski</a>
+</p>
+
+**Codo is an open source terminal agent and desktop app that turns the coding agents you already pay for into one team.**
+Claude Code on your Claude plan, Codex on your ChatGPT plan, Gemini CLI, Cursor CLI, GitHub Copilot CLI and 20 more,
+plus any API key or a local model. They share one conversation: when one plan runs out, the next brain finishes the
+same turn. They can also work together: compare answers, split the work in separate git copies, review each other and vote.
 
 ## See it work
 
@@ -129,6 +144,23 @@ scoop bucket add codo https://github.com/DomaAI/Codo; scoop install codo
 ```
 
 Step by step help for every system (in Polish): **[domaai.pl/pobierz-codo](https://domaai.pl/pobierz-codo.html)**
+
+## Works with
+
+**Coding agents on your own plans**, driven through their official command line tools (ACP where available):
+Claude Code, Codex, Gemini CLI, Grok, GitHub Copilot CLI, Cursor CLI, OpenCode, Qwen Code, Kimi Code,
+Mistral Vibe, goose, Cline, Kilo, Kiro CLI, Devin CLI, Factory Droid, Auggie, OpenHands, Qoder CLI,
+CodeBuddy Code, Blackbox CLI, Docker Agent, fast-agent, Stakpak, Code Assistant and any other ACP agent.
+`codo agents` lists the ones found on your computer.
+
+**APIs and local models:** OpenAI, Anthropic, xAI, Google, Mistral, DeepSeek, Groq, OpenRouter, MaddLabs,
+Ollama, LM Studio, vLLM, llama.cpp server and any OpenAI compatible `/v1` endpoint.
+
+**Where agents answer you:** the terminal, the app window, the DomaAI phone app, Telegram, Discord, Slack,
+WhatsApp, Signal and e-mail.
+
+**Already using Claude Code or Codex?** Nothing to migrate. Codo runs them as they are, with their own
+sign in, settings and `CLAUDE.md` or `AGENTS.md`, and adds `Codo.md` for memory shared by every brain.
 
 ## Use the plans you already pay for
 
@@ -438,6 +470,27 @@ codo -c                                          # resume the last conversation 
 codo work "migrate the API to v2" --hours 8      # marathon with a time limit
 codo work status | codo work log -f | codo work stop
 ```
+
+## Cheat sheet
+
+```bash
+codo                      # interactive session in this folder
+codo "task"               # one task and done
+codo -c                   # resume the last conversation here
+codo -p "task" --json     # print mode for scripts and CI
+codo ui                   # the app window
+codo agents               # coding agents found on this computer
+codo model                # every model you can use right now
+codo team run "goal"      # an agent team in separate git copies
+codo work "goal" --bg     # marathon in the background, with budget and time limits
+codo host                 # always-on agents and messengers on a server
+codo mcp                  # Codo tools for Claude Code and Codex over MCP
+codo doctor               # diagnose connection, account, PATH
+codo update               # update to the latest version
+```
+
+In a session: `/model` `/effort` `/plan` `/undo` `/diff` `/compact` `/resume` `/init` `/skills` `/cost` `/agents` `/rc` `/help`,
+`@path` attaches a file, `!command` runs a command, **Shift+Tab** switches `read`, `ask` and `auto`.
 
 ## Free credits
 
