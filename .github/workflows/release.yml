@@ -70,7 +70,7 @@ jobs:
           allow-no-subscriptions: true
       - name: Sign codo.exe (Azure Artifact Signing, only when configured)
         if: runner.os == 'Windows' && env.SIGN_PROFILE != ''
-        uses: azure/trusted-signing-action@v0.5.1
+        uses: azure/trusted-signing-action@v2.0.0
         with:
           endpoint: ${{ env.SIGN_ENDPOINT }}
           trusted-signing-account-name: ${{ env.SIGN_ACCOUNT }}
@@ -112,7 +112,7 @@ jobs:
           New-Item -ItemType Directory -Force setup | Out-Null; Copy-Item out/CodoSetup-x64.exe setup/
       - name: Sign the installer (only when configured)
         if: runner.os == 'Windows' && env.SIGN_PROFILE != ''
-        uses: azure/trusted-signing-action@v0.5.1
+        uses: azure/trusted-signing-action@v2.0.0
         with:
           endpoint: ${{ env.SIGN_ENDPOINT }}
           trusted-signing-account-name: ${{ env.SIGN_ACCOUNT }}
