@@ -188,7 +188,7 @@ jobs:
         run: |
           file_ver="$(sed -n 's/^VERSION = "\([^"]*\)".*/\1/p' codo | head -1)"
           [ "v$file_ver" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match VERSION $file_ver"; exit 1; }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { path: bins, merge-multiple: true }
       - name: Build assets
         run: |
