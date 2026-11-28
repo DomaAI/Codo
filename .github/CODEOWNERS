@@ -1,0 +1,8 @@
+# Every change needs a review from the maintainer.
+* @DomaAI
+/.github/ @DomaAI
+/install.sh @DomaAI
+/install.ps1 @DomaAI
+/installer/ @DomaAI
+/Formula/ @DomaAI
+/bucket/ @DomaAI
