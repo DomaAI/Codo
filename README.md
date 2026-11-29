@@ -78,8 +78,8 @@ same turn. They can also work together: compare answers, split the work in separ
 <h3 align="center">Agents that work together</h3>
 
 <p align="center">
-  <img src="assets/demo/agents-together.webp" width="900" alt="Recording: a group of agents splits a launch between Max, Josh and Mia, each on its own brain">
-  <br><sub><b>Conversation.</b> Ask the group, mention one, and Luna splits the work across Claude Code, Codex and Gemini.</sub>
+  <img src="assets/demo/group-brainstorm.webp" width="900" alt="Recording in the Codo Mac app: a ready Brainstorm team of Luna, Josh and Mia is created, gets one question, and the agents answer, react to each other and Mia hands Josh a trademark check that he runs on the web">
+  <br><sub><b>Conversation.</b> Pick a ready team, ask once. Agents answer as themselves, react to each other and hand off tasks: Mia asks Josh to check trademarks, Josh searches the web.</sub>
 </p>
 
 <p align="center">
@@ -97,6 +97,18 @@ Six ways for a group to work, picked per message from the composer:
 | **Cross review** | The lead writes, the others review, rounds stop when every reviewer approves |
 | **Vote** | Everyone proposes, everyone votes for the best of the others |
 | **Pipeline** | One after another, each result is the next one's input |
+
+<h3 align="center">Decks and spreadsheets, not just code</h3>
+
+<p align="center">
+  <img src="assets/demo/office-deck.webp" width="900" alt="Recording in the Codo Mac app: Office gets a one line brief and Claude Code builds a six slide investor deck for a coffee roastery, with a chart, slide by slide">
+  <br><sub><b>Presentation.</b> One sentence in Office, and Claude Code builds a six slide investor deck with a chart. Edit it, present it or export to PPTX and PDF.</sub>
+</p>
+
+<p align="center">
+  <img src="assets/demo/office-sheet.webp" width="900" alt="Recording in the Codo Mac app: Office builds a 2027 monthly budget for two cafes with income, costs, totals and profit as live formulas">
+  <br><sub><b>Spreadsheet.</b> A monthly budget for two cafes with real formulas, totals and a chart. Documents, posters, flyers and more work the same way.</sub>
+</p>
 
 <h3 align="center">A team that ships</h3>
 
