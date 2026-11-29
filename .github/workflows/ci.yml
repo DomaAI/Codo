@@ -16,7 +16,7 @@ jobs:
           - { os: macos-latest, python: "3.13" }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
@@ -53,7 +53,7 @@ jobs:
           - image: opensuse/tumbleweed:latest
             prep: zypper --non-interactive --quiet install curl gawk
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Release files
         run: mkdir dist && cp codo dist/ && (cd dist && sha256sum codo > SHA256SUMS)
       - name: Install as root (system package manager)
@@ -71,7 +71,7 @@ jobs:
   install-linux-no-root:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Release files
         run: mkdir dist && cp codo dist/ && (cd dist && sha256sum codo > SHA256SUMS)
       - name: Install without root and without Python (private copy through uv)
@@ -90,7 +90,7 @@ jobs:
   install-macos:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install with the system bash 3.2
         run: |
           mkdir dist && cp codo dist/ && (cd dist && shasum -a 256 codo > SHA256SUMS)
@@ -101,7 +101,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
