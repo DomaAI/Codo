@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.32.7
+
+- **Swarms write files.** The steps of a swarm run one after another, so a bot that is allowed to change files without asking now writes straight into the swarm's folder: a builder can write the page and the next bot can check it. Before, every bot in a swarm was read only and the run still finished as done.
+- **A clear note when a bot only reads.** A bot that asks before changing files cannot ask while in a swarm, so it stays read only and Codo says so in the run, with the setting to turn on.
+
 ## 0.32.6
 
 Security hardening after a full review of the code scanning results. None of these could be reached from the network: the window server listens on 127.0.0.1 only and needs its token.

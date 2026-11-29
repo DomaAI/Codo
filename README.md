@@ -96,9 +96,9 @@ Eight ready bots to start from:
 | **Code reviewer** | Reviews changes in the open project before you ship |
 
 Bots can also be chained into a **swarm**, a pipeline where each bot's result is the next one's input and
-one answer comes back. Swarm members read and answer but do not write files yet; for work that changes
-files use a single bot, a group with separate git copies or `codo team`. Calendar and Gmail triggers,
-iMessage and system notifications are in the Mac app only.
+one answer comes back. The steps run in order in the swarm's folder: a bot that is allowed to change
+files without asking writes there, a bot that asks first only reads while in a swarm. Calendar and Gmail
+triggers, iMessage and system notifications are in the Mac app only.
 
 ```bash
 codo ui            # the app window: Bots, ready bots, results inbox
