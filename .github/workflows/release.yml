@@ -63,7 +63,7 @@ jobs:
           if [ -f dist/codo.exe ]; then cp dist/codo.exe "out/${{ matrix.name }}"; else cp dist/codo "out/${{ matrix.name }}"; fi
       - name: Azure login for signing (OIDC)
         if: runner.os == 'Windows' && env.SIGN_PROFILE != ''
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ env.AZURE_CLIENT_ID }}
           tenant-id: ${{ env.AZURE_TENANT_ID }}
