@@ -35,6 +35,7 @@
 
 ## Warum Codo
 
+- **Bots, die selbstständig arbeiten.** Beschreibe die Aufgabe in eigenen Worten oder nimm einen der acht fertigen Bots. Der Bot läuft nach Zeitplan oder bei einem Ereignis (neue Datei, Webhook, E-Mail, Pull Request), schreibt Dateien, führt Befehle aus, baut eine Webseite und meldet sich über Telegram, Discord, Slack oder E-Mail. Mit Tageslimit für Hintergrundarbeit und Ruhezeiten.
 - **Nie wieder am Limit hängen.** Claude Code ist aufgebraucht? Der Schritt geht an Codex, Gemini, deinen API-Schlüssel oder ein lokales Modell, mit der ganzen Unterhaltung.
 - **Kein neues Abo.** Codo nutzt die offiziellen Kommandozeilen-Tools mit deinen bestehenden Abos und leitet dein Konto nicht über einen Proxy.
 - **Agenten-Teams.** Antworten nebeneinander vergleichen, eine Leitung verteilt die Arbeit (jeder in seiner eigenen Git-Kopie), gegenseitiges Review, Abstimmung.

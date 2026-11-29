@@ -6,7 +6,8 @@
 </p>
 
 <p align="center">
-  <b>Claude Code, Codex, Gemini CLI, any API or a local model. One app, one terminal, one crew.</b><br>
+  <b>Build AI agents and bots that do the work for you, on Claude Code, Codex, Gemini CLI, any API or a local model.</b><br>
+  They run on a schedule or on an event, write files, run commands, build pages and report back to you.<br>
   When one plan hits its limit, the same conversation keeps going on the next one.<br>
   Free and open source. If Codo saves your day, a ⭐ helps other developers find it.
 </p>
@@ -19,6 +20,8 @@
 
 <p align="center">
   <a href="https://domaai.pl/en/codo"><b>Website</b></a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#bots-and-agents-that-work-on-their-own">Bots</a>
   &nbsp;&nbsp;|&nbsp;&nbsp;
   <a href="#see-it-work">See it work</a>
   &nbsp;&nbsp;|&nbsp;&nbsp;
@@ -55,10 +58,53 @@
   <a href="README.pl.md">Polski</a>
 </p>
 
-**Codo is an open source terminal agent and desktop app that turns the coding agents you already pay for into one team.**
+**Codo is an open source terminal agent and desktop app for building AI agents and bots that work on their own, on the coding agents you already pay for.**
 Claude Code on your Claude plan, Codex on your ChatGPT plan, Gemini CLI, Cursor CLI, GitHub Copilot CLI and 20 more,
 plus any API key or a local model. They share one conversation: when one plan runs out, the next brain finishes the
 same turn. They can also work together: compare answers, split the work in separate git copies, review each other and vote.
+
+## Bots and agents that work on their own
+
+<p align="center">
+  <img src="assets/screens/win-hive.webp" width="900" alt="The Bots page in the Codo window: describe a job in your own words or take a ready bot">
+  <br><sub>Describe the job in your own words or start from a ready bot. It gets a name, a face, a brain and a folder, and goes to work.</sub>
+</p>
+
+A bot in Codo is an agent that keeps working when you are not looking. It has its own conversation and
+memory, the full set of tools, and a way to reach you.
+
+| | What a bot can do |
+| --- | --- |
+| **Do real work** | Read, search and edit files, run commands, browse the web, use MCP servers and skills |
+| **Build things** | Ask for a page and it writes the HTML into its folder; the window opens it in the built-in preview |
+| **Run on a schedule** | Every few minutes, every day at a set time, or on chosen days, kept alive by `codo host` |
+| **Wake on an event** | A new file in a folder, a webhook with a key, new mail over IMAP, checks and reviews on a pull request |
+| **Report back** | Telegram, Discord, Slack, WhatsApp, Signal or e-mail, and a results inbox in the window |
+| **Stay under control** | A daily limit for background work per bot, quiet hours, and consent for commands that change things |
+
+Eight ready bots to start from:
+
+| Bot | Job |
+| --- | --- |
+| **Morning brief** | Calendar, mail that needs you and the weather, every morning (needs Google connected) |
+| **Inbox guard** | Writes only when a mail really needs you, with a reply draft ready (needs Google connected) |
+| **Site watch** | Checks your sites every 15 minutes and alarms when one is down or slow |
+| **Price hunter** | Watches prices and writes when they drop or the product is back in stock |
+| **Invoice collector** | Finds invoices in your mail, with a full list for the accountant at month end (needs Google connected) |
+| **News digest** | Five things that matter in your field, every morning |
+| **Downloads tidy** | Sorts the downloads folder whenever something new lands there, never deletes |
+| **Code reviewer** | Reviews changes in the open project before you ship |
+
+Bots can also be chained into a **swarm**, a pipeline where each bot's result is the next one's input and
+one answer comes back. Swarm members read and answer but do not write files yet; for work that changes
+files use a single bot, a group with separate git copies or `codo team`. Calendar and Gmail triggers,
+iMessage and system notifications are in the Mac app only.
+
+```bash
+codo ui            # the app window: Bots, ready bots, results inbox
+codo host install  # keep bots running in the background under systemd or launchd
+codo host status   # who is running, what it did, how much of the daily limit is used
+```
 
 ## See it work
 
@@ -189,6 +235,8 @@ the same turn moves on to the next brain with the whole history, files and plan.
 
 ## Why Codo
 
+- **Bots that work while you sleep.** Describe a job, pick a brain, and the bot runs on a schedule or on
+  an event, does the work with real tools and writes to you on Telegram, Discord, Slack or e-mail.
 - **Never stuck on a plan limit.** Claude Code ran out? The turn moves to Codex, Gemini, your API key
   or a local model, with the whole conversation, and the limited agent rests for an hour.
 - **Bring your own everything.** OpenAI, Anthropic, xAI, Google, Mistral, DeepSeek, Groq, OpenRouter,

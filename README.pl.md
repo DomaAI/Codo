@@ -35,6 +35,7 @@
 
 ## Dlaczego Codo
 
+- **Boty, które pracują same.** Opisz zadanie własnymi słowami albo weź jednego z ośmiu gotowych botów. Bot działa o porze albo na zdarzenie (nowy plik, webhook, poczta, pull request), pisze pliki, uruchamia polecenia, zbuduje stronę i odpisze Ci na Telegramie, Discordzie, Slacku albo mailem. Dzienny limit pracy w tle i godziny ciszy.
 - **Limit już nie zatrzymuje pracy.** Skończył się Claude Code? Tura idzie dalej na Codexie, Gemini, Twoim kluczu API albo modelu lokalnym, z całą rozmową.
 - **Bez nowej subskrypcji.** Codo używa oficjalnych narzędzi wiersza poleceń na Twoich planach i nie pośredniczy w Twoim koncie.
 - **Zespoły agentów.** Odpowiedzi obok siebie, prowadzący dzieli pracę (każdy w swojej kopii git), wzajemna recenzja i głosowanie.

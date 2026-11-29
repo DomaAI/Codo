@@ -35,6 +35,7 @@
 
 ## Por qué Codo
 
+- **Bots que trabajan solos.** Describe la tarea con tus palabras o elige uno de los ocho bots listos. El bot se ejecuta según un horario o ante un evento (archivo nuevo, webhook, correo, pull request), escribe archivos, ejecuta comandos, construye una página web y te avisa por Telegram, Discord, Slack o correo. Con límite diario de trabajo en segundo plano y horas de silencio.
 - **Nunca te quedas parado por un límite.** ¿Se acabó Claude Code? El turno pasa a Codex, Gemini, tu clave de API o un modelo local, con toda la conversación.
 - **Sin nuevas suscripciones.** Codo usa las herramientas oficiales de línea de comandos con tus planes actuales y no hace de proxy de tu cuenta.
 - **Equipos de agentes.** Compara respuestas lado a lado, deja que un líder reparta el trabajo (cada uno en su copia de git), revisión cruzada y votación.
