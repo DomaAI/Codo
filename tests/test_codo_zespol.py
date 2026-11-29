@@ -1137,7 +1137,7 @@ class FakeTeamModel(BaseHTTPRequestHandler):
             return "", [("team_review", {"id": m.group(1) or m.group(2), "verdict": "approve", "notes": "Zmiany są poprawne."})]
         if who == "?" and "Uruchom zespół" in text:
             return "", [("team_run", {"goal": "Dodaj pliki a i b", "template": "e2e"})]
-        m = re.search(r"\[ZESPÓŁ: (?:ZADANIE|PRZYPOMNIENIE|WZNOWIENIE)[^\]]*?(T\d+)", text.replace("\\n", "\n"))
+        m = re.search(r"\[ZESPÓŁ: (?:ZADANIE|PRZYPOMNIENIE|WZNOWIENIE)[^\]]{0,200}?(T\d+)", text.replace("\\n", "\n"))
         if m:
             tid = m.group(1)
             calls = [("write_file", {"path": f"{who}.txt", "content": f"plik od {who}\n"})]

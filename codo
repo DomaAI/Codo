@@ -49,8 +49,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.32.5"
-APP_NAME = "Codo"                # marka; komenda: codo (dawne: domaai, doma, domaai-code)
+VERSION = "0.32.6"
+APP_NAME = "Codo"
 PROJECT_NOTES = "Codo.md"        # pamięć projektu; DOMAAI.md czytany dla zgodności
 API_URL = os.environ.get("DOMA_API_URL", "https://bymadd.pl").rstrip("/")
 WEB_URL = os.environ.get("DOMA_WEB_URL", "https://madd.im").rstrip("/")
@@ -489,6 +489,7 @@ def _ssl_ctx():
         return _SSL_CTX[0]
     import ssl
     ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2      # wprost: bez TLS 1.0/1.1, także na starym OpenSSL
     paths = ssl.get_default_verify_paths()
     has_ca = any(p and os.path.exists(p) for p in (paths.cafile, paths.openssl_cafile)) \
         or bool(paths.capath and os.path.isdir(paths.capath) and os.listdir(paths.capath))
@@ -5806,6 +5807,27 @@ def _long_path(path: Path) -> Path:
     return Path("\\\\?\\" + s)
 
 
+def _write_private(path, data) -> None:
+    """Plik z danymi tylko dla właściciela (tokeny, rozmowy): powstaje OD RAZU z prawami 0600.
+    Zapis zwykłym write_text i dopiero potem chmod zostawiał chwilę, w której plik miał prawa z umask
+    (zwykle 0644) i inny użytkownik komputera mógł go przeczytać. Windows: prawa pilnuje profil użytkownika."""
+    if isinstance(data, str):
+        data = data.encode("utf-8")
+    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0), 0o600)
+    try:
+        if hasattr(os, "fchmod"):
+            try:
+                os.fchmod(fd, 0o600)     # plik został po przerwanym zapisie starszej wersji z szerszymi prawami
+            except OSError:
+                pass  # nosec B110 - system plików bez praw POSIX
+        f = os.fdopen(fd, "wb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with f:
+        f.write(data)
+
+
 def _atomic_write(path: Path, data: bytes) -> None:
     """Zapis przez plik tymczasowy w tym samym folderze i os.replace: brak miejsca albo przerwanie
     w połowie nie zostawia uciętego pliku. Uprawnienia istniejącego pliku zostają; dowiązanie
@@ -9895,12 +9917,7 @@ def _blender_bridge_meta(create: bool = False):
         port = _secrets.randbelow(20000) + 40000  # 40000..59999
         token = _secrets.token_hex(16)
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-        meta_file.write_text(_json.dumps({"port": port, "token": token}),
-                             encoding="utf-8")
-        try:
-            os.chmod(meta_file, 0o600)
-        except OSError:
-            pass  # nosec B110 — chmod best-effort (Windows brak POSIX perms)
+        _write_private(meta_file, _json.dumps({"port": port, "token": token}))
         return port, token
     try:
         d = _json.loads(meta_file.read_text(encoding="utf-8"))
@@ -12041,11 +12058,7 @@ def save_agent_profile(who: dict) -> dict:
     try:
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         tmp = AGENT_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
-        try:
-            os.chmod(tmp, 0o600)
-        except OSError:
-            pass  # nosec B110 — Windows
+        _write_private(tmp, json.dumps(d, ensure_ascii=False))
         os.replace(tmp, AGENT_FILE)
     except OSError:
         pass  # nosec B110 — profil to wygoda, nie warunek działania
@@ -14094,11 +14107,7 @@ def _convo_save(messages: list) -> None:
             pass  # nosec B110 — Windows / cudzy katalog
         path = folder / f"{SESSION['convo_id']}.json"
         tmp = path.with_suffix(f".{os.getpid()}.{uuid.uuid4().hex[:6]}.tmp")   # dwa terminale: osobne pliki
-        tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        try:
-            os.chmod(tmp, 0o600)
-        except OSError:
-            pass  # nosec B110
+        _write_private(tmp, json.dumps(data, ensure_ascii=False))
         os.replace(tmp, path)
         old = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[_CONVO_KEEP:]
         for p in old:
@@ -15693,6 +15702,19 @@ def _slug(text: str) -> str:
     return (t[:40].rstrip("-") or "zmiany")
 
 
+def _git_remote_host(remote: str) -> str:
+    """Nazwa hosta z adresu zdalnego repo: https://host/…, ssh://git@host:22/…, git@host:właściciel/repo.
+    Samo „github.com w adresie” łapało też cudze hosty (github.com.example.org, example.org/github.com)."""
+    remote = (remote or "").strip()
+    if "://" in remote:
+        try:
+            return (urllib.parse.urlsplit(remote).hostname or "").lower()
+        except ValueError:
+            return ""
+    m = re.match(r"^(?:[^@/\s]+@)?([^:/\s]+):", remote)
+    return m.group(1).lower() if m else ""
+
+
 def pr_status() -> dict:
     code, inside, _ = _git("rev-parse", "--is-inside-work-tree")
     if code or inside != "true":
@@ -15726,7 +15748,7 @@ def pr_status() -> dict:
         except (OSError, subprocess.SubprocessError):
             pr_url = ""
     return {"git": True, "branch": branch, "default": default, "files": files, "remote": remote,
-            "github": "github.com" in remote, "gh": bool(gh), "authed": authed, "ahead": ahead, "pr_url": pr_url}
+            "github": _git_remote_host(remote) in ("github.com", "www.github.com", "ssh.github.com"), "gh": bool(gh), "authed": authed, "ahead": ahead, "pr_url": pr_url}
 
 
 def pr_create(title: str, body: str, draft: bool = False, branch: str = "", base: str = "", repo=None) -> dict:
@@ -26064,8 +26086,7 @@ def _host_save(name: str, data) -> None:
     except OSError:
         pass
     tmp = HOST_DIR / (name + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.chmod(tmp, 0o600)
+    _write_private(tmp, json.dumps(data, ensure_ascii=False, indent=1))
     os.replace(tmp, HOST_DIR / name)
 
 
@@ -26155,12 +26176,11 @@ class _HostWS:
     def __init__(self, url: str, timeout: float = 30):
         import base64
         import socket
-        import ssl
         u = urllib.parse.urlsplit(url)
         secure = u.scheme == "wss"
         port = u.port or (443 if secure else 80)
         raw = socket.create_connection((u.hostname, port), timeout=timeout)
-        self.s = ssl.create_default_context().wrap_socket(raw, server_hostname=u.hostname) if secure else raw
+        self.s = _ssl_ctx().wrap_socket(raw, server_hostname=u.hostname) if secure else raw
         key = base64.b64encode(os.urandom(16)).decode()
         path = (u.path or "/") + ("?" + u.query if u.query else "")
         host = u.hostname + ("" if u.port is None else f":{u.port}")
@@ -27383,8 +27403,7 @@ class HostSignal(HostChat):
             except OSError:
                 pass
         path = folder / f"odpowiedz-{_host_key()}.ogg"
-        path.write_bytes(ogg)
-        os.chmod(path, 0o600)
+        _write_private(path, ogg)
         return self._rpc("send", {"recipient": [str(to)], "message": "", "attachments": [str(path)]})
 
 
@@ -27613,14 +27632,13 @@ class HostEmail(HostChat):
 
     def _smtp(self, m) -> bool:
         import smtplib
-        import ssl
         host, port = str(self.cfg.get("smtp_host") or self.cfg.get("imap_host") or ""), int(self.cfg.get("smtp_port") or 465)
         try:
             if port == 465:
-                s = smtplib.SMTP_SSL(host, port, timeout=30, context=ssl.create_default_context())
+                s = smtplib.SMTP_SSL(host, port, timeout=30, context=_ssl_ctx())
             else:
                 s = smtplib.SMTP(host, port, timeout=30)
-                s.starttls(context=ssl.create_default_context())
+                s.starttls(context=_ssl_ctx())
             try:
                 s.login(str(self.cfg.get("user") or ""), str(self.cfg.get("password") or ""))
                 s.send_message(m)
@@ -31621,11 +31639,7 @@ def _host_unix_ok() -> bool:
 def _host_write_private(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        pass
+    _write_private(tmp, text)
     os.replace(tmp, path)
 
 
@@ -31885,8 +31899,7 @@ def _host_convo_in(aid: str, data: dict, folder=None) -> str:
     except OSError:
         pass  # nosec B110
     tmp = d / f"{cid}.tmp"
-    tmp.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
-    os.chmod(tmp, 0o600)
+    _write_private(tmp, json.dumps(out, ensure_ascii=False))
     os.replace(tmp, d / f"{cid}.json")
     if folder is None:
         data_a = _host_load("agents.json", {})
@@ -33562,8 +33575,18 @@ def _office_pdf_text(data: bytes) -> str | None:
             return None
         return d
 
-    for m in re.finditer(rb"(\d+)\s+\d+\s+obj\b(.*?)endobj", data, re.S):
-        body, stream = m.group(2), None
+    # Ograniczone powtórzenia i szukanie „endobj” przez find: czas liniowy także dla spreparowanego pliku
+    # (długi ciąg cyfr albo tysiące „obj” bez „endobj” zawieszały poprzednie wyrażenie na minuty).
+    obj_re, pos = re.compile(rb"(?<![0-9])([0-9]{1,10})[ \t\r\n\f\0]{1,16}[0-9]{1,10}[ \t\r\n\f\0]{1,16}obj\b"), 0
+    while True:
+        m = obj_re.search(data, pos)
+        if not m:
+            break
+        end = data.find(b"endobj", m.end())
+        if end < 0:
+            break
+        pos = end + 6
+        body, stream = data[m.end():end], None
         s = re.search(rb"stream\r?\n", body)
         if s:
             head, rest = body[:s.start()], body[s.end():]

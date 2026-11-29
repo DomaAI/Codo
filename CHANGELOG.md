@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.32.6
+
+Security hardening after a full review of the code scanning results. None of these could be reached from the network: the window server listens on 127.0.0.1 only and needs its token.
+
+- **Private files are private from the first byte.** Files with channel tokens, agent settings and saved conversations are now created with owner only permissions. Before, they were written first and restricted a moment later, so another user on the same computer could read them in that instant.
+- **A crafted PDF can no longer freeze the import.** Reading text from a PDF in Office took minutes on a file built to slow it down. It now takes linear time.
+- **TLS 1.2 or newer, stated explicitly**, for every connection. The agent host WebSocket and outgoing mail use the same certificate setup as the rest of Codo, so they also work with a python.org Python on macOS.
+- **GitHub is recognised by the host name of the remote**, not by "github.com" appearing anywhere in the address.
+- CI actions updated to their current major versions.
+
 ## 0.32.5
 
 - **The window remembers its layout.** Sidebar and panel widths, folded sections, theme and other window settings are kept in your Codo settings folder, so they come back after you close and reopen the window.
