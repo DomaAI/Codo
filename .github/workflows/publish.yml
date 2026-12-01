@@ -23,7 +23,7 @@ jobs:
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$d"
           done
           gh release list --limit 5
-      - name: Update Homebrew formula and Scoop manifest on main
+      - name: Update Homebrew formula, Scoop manifest and AUR PKGBUILD on main
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -35,5 +35,5 @@ jobs:
           bash .github/ci/update-packages.sh "${tag#v}" "$RUNNER_TEMP/SHA256SUMS"
           if git diff --quiet; then echo "packages already at $tag"; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898729+github-actions[bot]@users.noreply.github.com" \
-            commit -am "Packages: Homebrew and Scoop to $tag"
+            commit -am "Packages: Homebrew, Scoop and AUR to $tag"
           git push origin HEAD:main

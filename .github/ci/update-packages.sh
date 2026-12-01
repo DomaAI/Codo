@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rewrites Formula/codo.rb and bucket/codo.json for a release.
+# Rewrites Formula/codo.rb, bucket/codo.json and the AUR codo-bin PKGBUILD + .SRCINFO for a release.
 #   update-packages.sh <version without v> <path to SHA256SUMS>
 set -euo pipefail
 ver="$1"; sums="$2"
@@ -23,3 +23,21 @@ a["hash"] = h
 open(p, "w").write(json.dumps(d, indent=4) + "\n")
 PY
 rm -f "$f.bak"
+# AUR codo-bin: new version, pkgrel back to 1, sums for both architectures (PKGBUILD and .SRCINFO).
+x="$(sha codo-linux-x64)"; r="$(sha codo-linux-arm64)"
+[ -n "$x" ] && [ -n "$r" ] || { echo "no sum for linux"; exit 1; }
+python3 - packaging/aur/codo-bin "$ver" "$x" "$r" <<'PY'
+import re, sys
+from pathlib import Path
+d, ver, x64, arm = sys.argv[1:]
+subs = [(r"^(\s*pkgver\s*=\s*).*$", rf"\g<1>{ver}"), (r"^(\s*pkgrel\s*=\s*).*$", r"\g<1>1"),
+        (r"(codo-linux-(?:x64|arm64)-)[0-9][^:]*::", rf"\g<1>{ver}::"), (r"/download/v[0-9][^/]*/", f"/download/v{ver}/"),
+        (r"^(\s*sha256sums_x86_64\s*=\s*\(?'?)[0-9a-f]{64}", rf"\g<1>{x64}"),
+        (r"^(\s*sha256sums_aarch64\s*=\s*\(?'?)[0-9a-f]{64}", rf"\g<1>{arm}")]
+for name in ("PKGBUILD", ".SRCINFO"):
+    f = Path(d) / name
+    t = f.read_text()
+    for a, b in subs:
+        t = re.sub(a, b, t, flags=re.M)
+    f.write_text(t)
+PY
