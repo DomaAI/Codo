@@ -97,7 +97,7 @@ jobs:
       - name: Smoke test
         shell: bash
         run: ./out/${{ matrix.name }} --version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: "${{ matrix.name }}", path: "out/${{ matrix.name }}" }
       - name: Build the Windows installer
         if: runner.os == 'Windows'
@@ -174,7 +174,7 @@ jobs:
           if (Test-Path $exe) { throw "uninstall left codo.exe" }
           if ([Environment]::GetEnvironmentVariable('Path', 'User') -like "*Programs\Codo*") { throw "uninstall left PATH entry" }
           "installer OK"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: runner.os == 'Windows'
         with: { name: "CodoSetup-x64.exe", path: "out/CodoSetup-x64.exe" }
 
