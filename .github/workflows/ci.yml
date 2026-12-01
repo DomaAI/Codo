@@ -243,6 +243,6 @@ jobs:
                 cmp /usr/bin/codo /bins/${{ matrix.name }}   # installed as built, not stripped
                 codo version
                 $remove
-                ! command -v codo"
+                [ ! -e /usr/bin/codo ]"
             echo "::endgroup::"
           done
