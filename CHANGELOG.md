@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Tab completion in the shell.** `codo completion bash|zsh|fish` prints a completion script for the top level commands and a few subcommands (`work`, `team`, `login`, `lang`, `update`). Add it once, for example `codo completion zsh > ~/.zfunc/_codo`. It also covers the old names `domaai` and `doma`.
+
 ## 0.32.7
 
 - **Swarms write files.** The steps of a swarm run one after another, so a bot that is allowed to change files without asking now writes straight into the swarm's folder: a builder can write the page and the next bot can check it. Before, every bot in a swarm was read only and the run still finished as done.

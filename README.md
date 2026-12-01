@@ -547,6 +547,7 @@ codo host                 # always-on agents and messengers on a server
 codo mcp                  # Codo tools for Claude Code and Codex over MCP
 codo doctor               # diagnose connection, account, PATH
 codo update               # update to the latest version
+codo completion zsh       # Tab completion script for bash, zsh or fish
 ```
 
 In a session: `/model` `/effort` `/plan` `/undo` `/diff` `/compact` `/resume` `/init` `/skills` `/cost` `/agents` `/rc` `/help`,
