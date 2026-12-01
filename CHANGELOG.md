@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.32.8
 
 - **Tab completion in the shell.** `codo completion bash|zsh|fish` prints a completion script for the top level commands and a few subcommands (`work`, `team`, `login`, `lang`, `update`). Add it once, for example `codo completion zsh > ~/.zfunc/_codo`. It also covers the old names `domaai` and `doma`.
 - **winget manifest** for `DomaAI.Codo` in `packaging/winget`: the per user `CodoSetup-x64.exe` installer, ready for `microsoft/winget-pkgs`.
