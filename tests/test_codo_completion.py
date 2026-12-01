@@ -59,6 +59,9 @@ class CompletionScripts(unittest.TestCase):
             self.assertIn("bash|zsh|fish", err)
 
 
+# Na Windows „bash” to zwykle launcher WSL (bez dystrybucji kończy się kodem 1), więc prawdziwe powłoki
+# sprawdzamy tylko na Linuksie i macOS.
+@unittest.skipIf(sys.platform == "win32", "POSIX shells only")
 class RealShells(unittest.TestCase):
     def check_syntax(self, shell):
         if not shutil.which(shell):
