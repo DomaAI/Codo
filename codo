@@ -52,7 +52,11 @@ from pathlib import Path
 VERSION = "0.32.8"
 APP_NAME = "Codo"
 PROJECT_NOTES = "Codo.md"        # pamięć projektu; DOMAAI.md czytany dla zgodności
-API_URL = os.environ.get("DOMA_API_URL", "https://bymadd.pl").rstrip("/")
+DEFAULT_API_URL = "https://bymadd.pl"
+API_URL = os.environ.get("DOMA_API_URL", DEFAULT_API_URL).rstrip("/")
+# Wydania Codo (aktualizacje): najpierw GitHub, serwer jako zapas.
+GH_REPO = "DomaAI/Codo"
+GH_RELEASE_URL = f"https://github.com/{GH_REPO}/releases/latest"
 WEB_URL = os.environ.get("DOMA_WEB_URL", "https://madd.im").rstrip("/")
 IS_WIN = sys.platform == "win32"
 IS_MAC = sys.platform == "darwin"
@@ -811,15 +815,28 @@ def _ver_tuple(v: str) -> tuple:
     return tuple(int(x) for x in re.findall(r"\d+", v or "")[:3])
 
 
+def _latest_release_version() -> str | None:
+    """Wersja najnowszego wydania na GitHubie: /releases/latest przekierowuje na /tag/vX.Y.Z
+    (bez API, więc bez limitu zapytań). None, gdy się nie da."""
+    try:
+        req = urllib.request.Request(GH_RELEASE_URL, method="HEAD", headers={"User-Agent": f"codo/{VERSION}"})
+        with urllib.request.urlopen(req, timeout=4, context=_ssl_ctx()) as resp:  # nosec B310 — stały https GitHub
+            m = re.search(r"/tag/v?(\d+(?:\.\d+)+)$", resp.geturl())
+        return m.group(1) if m else None
+    except Exception:  # noqa: BLE001 — zapasowo serwer
+        return None
+
+
 def update_hint(force: bool = False) -> str | None:
-    """Nowsza wersja na serwerze? Sprawdzane najwyżej raz na dobę (cache)."""
+    """Nowsza wersja (wydanie na GitHubie, zapasowo serwer)? Sprawdzane najwyżej raz na dobę (cache)."""
     import time as _time
     st = load_settings()
     latest = st.get("latest_version")
     if force or _time.time() - float(st.get("version_checked_at") or 0) > 86400:
         try:
-            info = _http("GET", "/cli/info", timeout=4, retries=0)
-            latest = info.get("version")
+            latest = _latest_release_version() if _update_from_github() else None
+            if not latest:
+                latest = _http("GET", "/cli/info", timeout=4, retries=0).get("version")
         except Exception:
             # Bez sieci: następna próba za godzinę, nie przy każdym starcie (do 0.28.0 każde
             # uruchomienie offline czekało do 4 s na DNS i limit czasu).
@@ -13787,55 +13804,40 @@ def _keep_shebang(target: Path, data: bytes) -> bytes:
 
 
 def self_update(force: bool = False) -> int:
-    """Pobiera najnowsze CLI z serwera, sprawdza SHA-256 i podmienia ten plik."""
-    import hashlib
-    if FROZEN:
-        print(dim(_Lf('Sprawdzam {0} …', f"{API_URL}/static/codo/cli/")))
-        try:
-            data, _v = _fetch_update()
-            if not data:
-                print(green(_Lf('✓ Masz najnowszą wersję ({0}).', VERSION)))
-                return 0
-            _install_update(data)
-        except Exception as e:  # noqa: BLE001
+    """Pobiera najnowsze Codo (wydanie na GitHubie, zapasowo serwer), sprawdza SHA-256 i podmienia ten plik."""
+    print(dim(_Lf('Sprawdzam {0} …', _update_origin())))
+    try:
+        data, new_ver = _fetch_update()
+    except Exception as e:  # noqa: BLE001
+        if str(e) == "SHA-256":
+            print(red(_L("✗ Pobrany plik nie przeszedł weryfikacji (SHA-256). Nic nie zmieniono.")))
+        else:
             print(red(_L("✗ Pobieranie nie powiodło się: ")) + describe_error(e))
+        return 1
+    if FROZEN:
+        if not data:
+            print(green(_Lf('✓ Masz najnowszą wersję ({0}).', VERSION)))
+            return 0
+        try:
+            _install_update(data)
+        except OSError as e:
+            print(red(_Lf('✗ Nie mogę podmienić {0}: {1}', _update_target(), e)))
             return 1
         print(green(_L("✓ Zaktualizowano. Nowa wersja działa od następnego uruchomienia.")))
         return 0
-    target = Path(_self_path())
-    print(dim(_Lf('Sprawdzam {0}/cli/doma …', API_URL)))
-    try:
-        req = urllib.request.Request(f"{API_URL}/cli/doma",
-                                     headers={"User-Agent": f"doma-cli/{VERSION}"})
-        with urllib.request.urlopen(req, timeout=60, context=_ssl_ctx()) as resp:  # nosec B310 — stały https API_URL
-            data = resp.read()
-        req = urllib.request.Request(f"{API_URL}/cli/doma.sha256",
-                                     headers={"User-Agent": f"doma-cli/{VERSION}"})
-        with urllib.request.urlopen(req, timeout=20, context=_ssl_ctx()) as resp:  # nosec B310
-            expected = resp.read().decode().strip()[:64]
-    except Exception as e:  # noqa: BLE001
-        print(red(_L("✗ Pobieranie nie powiodło się: ")) + describe_error(e))
-        return 1
-    if b"doma" not in data[:400] or hashlib.sha256(data).hexdigest() != expected:
-        print(red(_L("✗ Pobrany plik nie przeszedł weryfikacji (SHA-256). Nic nie zmieniono.")))
-        return 1
-    m = re.search(rb'^VERSION = "([^"]+)"', data, re.M)
-    new_ver = m.group(1).decode() if m else "?"
+    new_ver = new_ver or "?"
     if new_ver == VERSION and not force:
         print(green(_Lf('✓ Masz najnowszą wersję ({0}).', VERSION)))
         return 0
-    if m and _ver_tuple(new_ver) < _ver_tuple(VERSION) and not force:
+    if new_ver != "?" and _ver_tuple(new_ver) < _ver_tuple(VERSION) and not force:
         print(green(_Lf('✓ Masz nowszą wersję ({0}) niż serwer ({1}).', VERSION, new_ver))
               + dim(_L(" Cofnięcie: codo update --force")))
         return 0
-    tmp = target.with_name(target.name + ".new")
+    target = _update_target()
     try:
-        tmp.write_bytes(_keep_shebang(target, data))
-        if not IS_WIN:
-            os.chmod(tmp, 0o755)
-        os.replace(tmp, target)
+        _install_update(data)
     except OSError as e:
-        tmp.unlink(missing_ok=True)
+        target.with_name(target.name + ".new").unlink(missing_ok=True)
         print(red(_Lf('✗ Nie mogę podmienić {0}: {1}', target, e)))
         print(dim(_L("  Zainstaluj ponownie: curl -fsSL https://bymadd.pl/install.sh | bash")))
         return 1
@@ -13892,30 +13894,69 @@ def _download(url: str, timeout: int = 120) -> bytes:
         return resp.read()
 
 
-def _fetch_update() -> tuple:
-    """(dane, wersja albo None) najnowszego Codo dla tej instalacji, sprawdzone SHA-256. Wyjątek przy błędzie."""
+def _update_from_github() -> bool:
+    """Aktualizacje z wydań na GitHubie, serwer jako zapas. Przy własnym DOMA_API_URL
+    (staging, własny serwer) albo CODO_UPDATE_FROM=server tylko serwer."""
+    if os.environ.get("CODO_UPDATE_FROM", "").lower() == "server":
+        return False
+    return API_URL == DEFAULT_API_URL
+
+
+def _fetch_release_dir(base: str) -> tuple:
+    """Pobranie z katalogu wydania (pliki + SHA256SUMS): GitHub releases/latest/download
+    albo serwer /static/codo/cli. (dane, wersja albo None); b"" = ten sam plik co teraz."""
     import hashlib
+    name = _frozen_asset_name() if FROZEN else "codo"
+    if not name:
+        raise RuntimeError("unsupported platform")
+    sums = _download(f"{base}/SHA256SUMS", 20).decode("utf-8", "replace")
+    expected = next((ln.split()[0] for ln in sums.splitlines()
+                     if len(ln.split()) == 2 and ln.split()[1].lstrip("*") == name), "")
+    if len(expected) != 64:
+        raise RuntimeError("no checksum for " + name)
+    if FROZEN and hashlib.sha256(_update_target().read_bytes()).hexdigest() == expected:
+        return b"", None   # ten sam plik: nic do zrobienia
+    data = _download(f"{base}/{name}", 300)
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise RuntimeError("SHA-256")
     if FROZEN:
-        name = _frozen_asset_name()
-        if not name:
-            raise RuntimeError("unsupported platform")
-        sums = _download(f"{API_URL}/static/codo/cli/SHA256SUMS", 20).decode("utf-8", "replace")
-        expected = next((ln.split()[0] for ln in sums.splitlines()
-                         if len(ln.split()) == 2 and ln.split()[1].lstrip("*") == name), "")
-        if len(expected) != 64:
-            raise RuntimeError("no checksum for " + name)
-        if hashlib.sha256(_update_target().read_bytes()).hexdigest() == expected:
-            return b"", None   # ten sam plik: nic do zrobienia
-        data = _download(f"{API_URL}/static/codo/cli/{name}", 300)
-        if hashlib.sha256(data).hexdigest() != expected:
-            raise RuntimeError("SHA-256")
         return data, None
+    m = re.search(rb'^VERSION = "([^"]+)"', data, re.M)
+    if b"doma" not in data[:400] or not m:
+        raise RuntimeError("not a Codo script")
+    return data, m.group(1).decode()
+
+
+def _fetch_server_script() -> tuple:
+    import hashlib
     data = _download(f"{API_URL}/cli/doma", 60)
     expected = _download(f"{API_URL}/cli/doma.sha256", 20).decode().strip()[:64]
     if b"doma" not in data[:400] or hashlib.sha256(data).hexdigest() != expected:
         raise RuntimeError("SHA-256")
     m = re.search(rb'^VERSION = "([^"]+)"', data, re.M)
     return data, (m.group(1).decode() if m else None)
+
+
+def _update_origin() -> str:
+    if _update_from_github():
+        return GH_RELEASE_URL
+    return f"{API_URL}/static/codo/cli/" if FROZEN else f"{API_URL}/cli/doma"
+
+
+def _fetch_update() -> tuple:
+    """(dane, wersja albo None) najnowszego Codo dla tej instalacji, sprawdzone SHA-256.
+    Najpierw wydanie na GitHubie, gdy się nie uda: serwer. Wyjątek, gdy oba zawiodą."""
+    sources = []
+    if _update_from_github():
+        sources.append(lambda: _fetch_release_dir(GH_RELEASE_URL + "/download"))
+    sources.append((lambda: _fetch_release_dir(f"{API_URL}/static/codo/cli")) if FROZEN else _fetch_server_script)
+    err: Exception = RuntimeError("no update source")
+    for fetch in sources:
+        try:
+            return fetch()
+        except Exception as e:  # noqa: BLE001 — następne źródło
+            err = e
+    raise err
 
 
 def _install_update(data: bytes) -> None:

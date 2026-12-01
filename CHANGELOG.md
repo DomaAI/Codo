@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Updates come from GitHub releases.** `codo update` and the daily background update download the newest release from `github.com/DomaAI/Codo/releases/latest` and check it against its `SHA256SUMS`, for the script and for the single files. If GitHub cannot be reached, Codo falls back to bymadd.pl as before. With your own `DOMA_API_URL`, or `CODO_UPDATE_FROM=server`, updates come only from the server.
+
 ## 0.32.8
 
 - **Tab completion in the shell.** `codo completion bash|zsh|fish` prints a completion script for the top level commands and a few subcommands (`work`, `team`, `login`, `lang`, `update`). Add it once, for example `codo completion zsh > ~/.zfunc/_codo`. It also covers the old names `domaai` and `doma`.
