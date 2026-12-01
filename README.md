@@ -484,6 +484,23 @@ missing. `codo doctor` shows the state of every dependency and the command that 
 
 Every release also has ready to run files: `CodoSetup-x64.exe` (installer), `codo-windows-x64.exe`, `codo-linux-x64`, `codo-linux-arm64`, `codo-macos-arm64` (Apple Silicon) and `codo-macos-x64` (Intel). Download one from [Releases](https://github.com/DomaAI/Codo/releases/latest), make it executable on macOS and Linux (`chmod +x`) and run it. The Mac app (Apple Silicon and Intel) is on [domaai.pl/pobierz-codo](https://domaai.pl/pobierz-codo.html).
 
+### Docker
+
+The image `ghcr.io/domaai/codo` (linux/amd64 and linux/arm64) runs `codo host`, the always-on agents
+and messengers, as a non-root user. Settings and logins live in a volume:
+
+```bash
+docker run -d --name codo --restart unless-stopped \
+  -v codo-config:/home/codo/.config/doma ghcr.io/domaai/codo
+docker exec -it codo codo login      # once
+docker exec -it codo codo host status
+# the agent in the current folder (it runs as uid 1000 inside the container)
+docker run --rm -it --entrypoint codo -v codo-config:/home/codo/.config/doma -v "$PWD:/work" ghcr.io/domaai/codo
+```
+
+Tags are the release version (for example `0.32.8`) and `latest`. Automatic updates are off in the
+container: update by pulling a new image.
+
 ## Codo for Mac
 
 A native window on top of the same engine, for Apple Silicon and Intel, macOS 15 or newer, signed
