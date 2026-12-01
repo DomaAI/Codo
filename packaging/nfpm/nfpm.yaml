@@ -1,0 +1,26 @@
+# .deb and .rpm for Linux x64 and arm64, built by .github/ci/build-linux-packages.sh.
+# CODO_VERSION and CODO_ARCH (amd64 or arm64) come from the environment; nfpm runs in a folder
+# that holds the PyInstaller single file as ./codo.
+name: codo
+version: ${CODO_VERSION}
+arch: ${CODO_ARCH}
+platform: linux
+section: devel
+priority: optional
+maintainer: MADD <domaai@madd.im>
+vendor: MADD
+homepage: https://domaai.pl/en/codo
+license: Apache-2.0
+description: |-
+  Build AI agents and bots that do the work for you
+  on Claude Code, Codex, Gemini CLI, any API or a local model. They run on a
+  schedule or on an event, write files, run commands, build pages and report back.
+recommends:
+  - git
+  - ripgrep
+contents:
+  # The PyInstaller single file as built. Never strip it: that breaks the archive appended to it.
+  - src: ./codo
+    dst: /usr/bin/codo
+    file_info:
+      mode: 0755
