@@ -152,3 +152,21 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: windows-shots, path: shots/ }
+  # AUR package codo-bin: builds and installs the PKGBUILD on Arch, checks .SRCINFO is in sync.
+  aur:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: makepkg on Arch Linux
+        run: |
+          docker run --rm -v "$PWD/packaging/aur/codo-bin:/pkg:ro" archlinux:latest sh -c '
+            set -e
+            pacman -Syu --noconfirm --needed base-devel >/dev/null
+            useradd -m builder && cp -r /pkg /home/builder/codo-bin && chown -R builder /home/builder/codo-bin
+            cd /home/builder/codo-bin
+            su builder -c "makepkg --printsrcinfo" > /tmp/SRCINFO
+            diff -u .SRCINFO /tmp/SRCINFO || { echo ".SRCINFO is out of date: run makepkg --printsrcinfo > .SRCINFO"; exit 1; }
+            su builder -c "makepkg --noconfirm"
+            pacman -U --noconfirm codo-bin-*.pkg.tar.zst
+            command -v codo
+            CODO_LANG=en codo version'

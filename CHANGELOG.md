@@ -4,6 +4,7 @@
 
 - **Tab completion in the shell.** `codo completion bash|zsh|fish` prints a completion script for the top level commands and a few subcommands (`work`, `team`, `login`, `lang`, `update`). Add it once, for example `codo completion zsh > ~/.zfunc/_codo`. It also covers the old names `domaai` and `doma`.
 - **winget manifest** for `DomaAI.Codo` in `packaging/winget`: the per user `CodoSetup-x64.exe` installer, ready for `microsoft/winget-pkgs`.
+- **AUR package `codo-bin`** in `packaging/aur/codo-bin`: installs the release binary to `/usr/bin/codo` on x86_64 and aarch64, checked against `SHA256SUMS`. Every release updates it together with Homebrew and Scoop, and CI builds it on Arch.
 
 ## 0.32.7
 
