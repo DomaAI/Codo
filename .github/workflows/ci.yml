@@ -149,7 +149,7 @@ jobs:
           $env:DOMA_CONFIG_DIR = "$env:RUNNER_TEMP\home\.config\doma"
           New-Item -ItemType Directory -Force $env:DOMA_CONFIG_DIR | Out-Null
           python -m unittest discover -s tests -v
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: windows-shots, path: shots/ }
   # AUR package codo-bin: builds and installs the PKGBUILD on Arch, checks .SRCINFO is in sync.
