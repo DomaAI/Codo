@@ -240,7 +240,8 @@ jobs:
                 set -e
                 $install
                 [ \"\$(command -v codo)\" = /usr/bin/codo ]
-                cmp /usr/bin/codo /bins/${{ matrix.name }}   # installed as built, not stripped
+                # installed byte for byte as built, not stripped (fedora has no cmp)
+                [ \"\$(sha256sum < /usr/bin/codo)\" = \"\$(sha256sum < /bins/${{ matrix.name }})\" ]
                 codo version
                 $remove
                 [ ! -e /usr/bin/codo ]"
