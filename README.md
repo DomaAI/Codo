@@ -418,7 +418,7 @@ the same turn moves on to the next brain with the whole history, files and plan.
 | Project memory | `Codo.md` read at every start, `/init` writes one | `/init` |
 | Your commands | Markdown files become slash commands | `.codo/commands/NAME.md` |
 | Phone | Follow the session and answer its questions from the DomaAI app | `codo serve`, `codo pair`, `/rc` |
-| Updates | Updates itself once a day in the background (SHA-256 checked), or right now on demand | `codo update`, `codo update --auto off` |
+| Updates | Updates itself once a day in the background from the latest GitHub release (SHA-256 checked, bymadd.pl as fallback), or right now on demand | `codo update`, `codo update --auto off` |
 | Maintenance | Diagnosis of connection, account, `PATH` and autostart | `codo doctor`, `codo status` |
 
 ### In the interactive session
