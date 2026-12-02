@@ -239,11 +239,13 @@ jobs:
               -e DEBIAN_FRONTEND=noninteractive -e CODO_LANG=en "$image" sh -c "
                 set -e
                 $install
-                [ \"\$(command -v codo)\" = /usr/bin/codo ]
-                # installed byte for byte as built, not stripped (fedora has no cmp)
-                [ \"\$(sha256sum < /usr/bin/codo)\" = \"\$(sha256sum < /bins/${{ matrix.name }})\" ]
+                ls -l /usr/bin/codo
+                p=\$(command -v codo || true); [ \"\$p\" = /usr/bin/codo ] || { echo \"codo on PATH is '\$p'\"; exit 1; }
+                # installed byte for byte as built, not stripped
+                a=\$(sha256sum < /usr/bin/codo); b=\$(sha256sum < /bins/${{ matrix.name }})
+                [ \"\$a\" = \"\$b\" ] || { echo \"installed file differs: \$a vs \$b\"; exit 1; }
                 codo version
                 $remove
-                [ ! -e /usr/bin/codo ]"
+                [ ! -e /usr/bin/codo ] || { echo 'remove left /usr/bin/codo'; exit 1; }"
             echo "::endgroup::"
           done
