@@ -639,6 +639,25 @@ Found a security problem? See [SECURITY.md](SECURITY.md).
 
 The configuration folder is called `doma` for compatibility with earlier versions.
 
+## Environment variables
+
+Set these before starting Codo. Pass `1` to turn on a flag such as `CODO_NO_AUTO_UPDATE`. These flags treat any non-empty value, including `0`, as on. `NO_COLOR` takes effect even when set to an empty value.
+
+| Variable | What it does |
+| --- | --- |
+| `CODO_LANG` | Overrides the terminal language with `en` or `pl`. Supported codes such as `de` and `pt-BR` keep the terminal in English and set the agent's default reply language. If unset, Codo uses the saved preference or its system locale and existing-installation defaults. |
+| `DOMA_CONFIG_DIR` | Sets the folder for settings, credentials and other local data. Defaults to `~/.config/doma` on Linux and macOS, and `%APPDATA%\DomaAI` on Windows (the home directory replaces `%APPDATA%` if it is unset). |
+| `CODO_NO_AUTO_UPDATE` | Disables background updates and self-installation from the Windows and Linux app settings. You can still run `codo update` manually. |
+| `CODO_UPDATE_FROM` | Set to `server` (case-insensitive) to use only the configured Codo server for updates. When a GitHub release URL is configured and the default API is in use, Codo tries GitHub first and falls back to the server. |
+| `NO_COLOR` | Disables ANSI colors and the startup logo animation. It takes precedence over `FORCE_COLOR`. |
+| `DOMA_PLAIN` | Disables the interactive live terminal display. Use `NO_COLOR` separately to turn off colors. |
+| `DOMA_REDUCE_MOTION` | Shows the startup logo without its reveal animation. |
+| `CODO_NO_HISTORY` | Skips saving conversations through the app session's history writer. |
+| `CODO_NO_STREAM` | Disables streaming for app requests with tools sent through the OpenAI-compatible chat completions API. |
+| `CODO_OFFLINE` | Forces an offline result when the connectivity check refreshes. Other network requests can still occur. |
+| `SSL_CERT_FILE` | Points Python's TLS certificate lookup to a PEM CA bundle. Certificate verification remains enabled. |
+| `DOMA_API_URL` | Sets the Codo backend URL (default `https://bymadd.pl`). A custom backend also becomes the only update source. |
+
 ## Development
 
 Codo is one file, `codo`. Tests run without network access or model providers:
