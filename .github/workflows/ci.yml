@@ -51,7 +51,9 @@ jobs:
           - image: alpine:latest
             prep: apk add --no-cache bash curl
           - image: opensuse/tumbleweed:latest
-            prep: zypper --non-interactive --quiet install curl gawk
+            # Tumbleweed mirrors are sometimes broken (missing repodata): retry, and when openSUSE itself
+            # stays broken skip with a warning instead of failing unrelated PRs. install.sh errors still fail.
+            prep: for i in 1 2 3; do zypper --non-interactive --quiet refresh && zypper --non-interactive --quiet install curl gawk && break; if [ $i = 3 ]; then echo "::warning::openSUSE Tumbleweed repositories are broken upstream, install test skipped"; exit 0; fi; sleep 20; done
     steps:
       - uses: actions/checkout@v7
       - name: Release files
