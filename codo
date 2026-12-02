@@ -14119,14 +14119,14 @@ def doctor() -> int:
     bin_dir = str(Path(_self_path()).parent)
     on_path = any(Path(p).resolve() == Path(bin_dir).resolve()
                   for p in os.environ.get("PATH", "").split(os.pathsep) if p)
-    row(on_path or None, "Komenda codo w PATH" if on_path else f"{bin_dir} poza PATH",
+    row(on_path or None, _L("Komenda codo w PATH") if on_path else _Lf('{0} poza PATH', bin_dir),
         "" if on_path else f'export PATH="{bin_dir}:$PATH"')
     try:
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         probe = CONFIG_DIR / ".zapis"
         probe.write_text("ok")
         probe.unlink()
-        row(True, "Konfiguracja", str(CONFIG_DIR))
+        row(True, _L("Konfiguracja"), str(CONFIG_DIR))
     except OSError as e:
         row(False, _L("Konfiguracja nie do zapisu"), f"{CONFIG_DIR}: {e}")
     links = _links_load()
@@ -55773,6 +55773,11 @@ _EN.update({
 })
 
 # Podpowiedzi Tab w powłoce (codo completion).
+_EN.update({
+    "Komenda codo w PATH": "codo command on PATH",
+    "{0} poza PATH": "{0} is not on PATH",
+    "Konfiguracja": "Config",
+})
 _EN.update({
     "Użycie: codo completion bash|zsh|fish": "Usage: codo completion bash|zsh|fish",
 })
