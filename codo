@@ -114,9 +114,18 @@ except Exception:
     pass  # nosec B110
 
 
+def _force_color() -> bool:
+    """FORCE_COLOR (https://force-color.org): any non-empty value other than "0"
+    keeps ANSI colours on even when stdout is not a terminal."""
+    value = os.environ.get("FORCE_COLOR")
+    return value is not None and value != "" and value != "0"
+
+
 def _c(code: str, s: str) -> str:
-    # sys.stdout może być None (pythonw na Windows — autostart mostka).
-    if not sys.stdout or not sys.stdout.isatty() or "NO_COLOR" in os.environ or os.environ.get("TERM") == "dumb":
+    # NO_COLOR always wins; sys.stdout may be None (pythonw on Windows).
+    if "NO_COLOR" in os.environ or os.environ.get("TERM") == "dumb":
+        return s
+    if (not sys.stdout or not sys.stdout.isatty()) and not _force_color():
         return s
     return f"\033[{code}m{s}\033[0m"
 
@@ -168,7 +177,7 @@ def _logo_rows(reveal: float = 1.0) -> list[str]:
     px = _LOGO_PX
     width = len(px[0])
     shown = round(width * reveal)
-    plain = "NO_COLOR" in os.environ or not _tty()
+    plain = "NO_COLOR" in os.environ or (not _tty() and not _force_color())
     rows = []
     for cy in range(0, len(px), 2):
         out = []
@@ -940,7 +949,7 @@ def _clover(tick: int) -> str:
 
 def _shimmer(text: str, tick: int) -> str:
     """Połysk przesuwający się po napisie (skan z animacji logo)."""
-    if not _tty() or "NO_COLOR" in os.environ:
+    if "NO_COLOR" in os.environ or (not _tty() and not _force_color()):
         return text
     base, glow, peak = (0xa8, 0x6a, 0xf0), (0xd0, 0xae, 0xff), (0xf6, 0xee, 0xff)
     n = len(text)
@@ -11322,7 +11331,8 @@ def _diff_marks(old: str, new: str) -> tuple:
 
 
 def _diff_line(kind: str, no: int, text: str, width: int, marks: list) -> str:
-    color = sys.stdout and sys.stdout.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
+    color = bool(sys.stdout) and "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb" \
+        and (sys.stdout.isatty() or _force_color())
     gutter = f"{no:>5} " + (kind if kind in "+-" else " ") + " "
     body_w = max(8, width - len(gutter))
     if _display_width(text) > body_w:
@@ -25485,7 +25495,7 @@ def _setup_readline() -> None:
 
 
 def _prompt() -> str:
-    if not _tty() or "NO_COLOR" in os.environ or os.environ.get("TERM") == "dumb":
+    if "NO_COLOR" in os.environ or os.environ.get("TERM") == "dumb" or (not _tty() and not _force_color()):
         return "> "
     # \001…\002 = znaki niewidoczne dla readline (inaczej źle liczy szerokość).
     return "\001\033[1;35m\002❯\001\033[0m\002 "

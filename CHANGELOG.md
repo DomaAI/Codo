@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **FORCE_COLOR works in pipelines.** Setting `FORCE_COLOR` to any non-empty value other than `0` keeps ANSI colours on when stdout is not a terminal (for CI logs or `less -R`). `NO_COLOR` and `TERM=dumb` still turn colours off, and animations stay off without a terminal.
 - **Updates come from GitHub releases.** `codo update` and the daily background update download the newest release from `github.com/DomaAI/Codo/releases/latest` and check it against its `SHA256SUMS`, for the script and for the single files. If GitHub cannot be reached, Codo falls back to bymadd.pl as before. With your own `DOMA_API_URL`, or `CODO_UPDATE_FROM=server`, updates come only from the server.
 - **Official Docker image** `ghcr.io/domaai/codo` for linux/amd64 and linux/arm64, built and pushed with every published release (tags `<version>` and `latest`). It runs `codo host` as a non-root user with git, ripgrep and TLS certificates, and keeps settings in the volume `/home/codo/.config/doma`. CI builds the image and runs `codo version` and `codo doctor` in it.
 
