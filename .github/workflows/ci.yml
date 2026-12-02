@@ -203,3 +203,49 @@ jobs:
             pacman -U --noconfirm codo-bin-*.pkg.tar.zst
             command -v codo
             CODO_LANG=en codo version'
+  # .deb and .rpm from a PyInstaller build, installed with apt and dnf as in the README.
+  linux-packages:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: codo-linux-x64, deb: amd64, rpm: x86_64 }
+          - { os: ubuntu-22.04-arm, name: codo-linux-arm64, deb: arm64, rpm: aarch64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - name: Single file (PyInstaller, as in the release)
+        run: |
+          python -m pip install --quiet pyinstaller certifi
+          cp codo codo_main.py
+          pyinstaller --onefile --name codo --collect-data certifi --hidden-import certifi codo_main.py
+          mkdir -p bins && cp dist/codo "bins/${{ matrix.name }}"
+      - name: Build the packages
+        run: |
+          ver="$(sed -n 's/^VERSION = "\([^"]*\)".*/\1/p' codo | head -1)"
+          echo "VER=$ver" >> "$GITHUB_ENV"
+          bash .github/ci/build-linux-packages.sh "$ver" bins pkgs
+      - name: Install, run and remove (Debian 12, Ubuntu 24.04, Fedora)
+        run: |
+          for image in debian:12 ubuntu:24.04 fedora:latest; do
+            echo "::group::$image"
+            case "$image" in
+              fedora:*) install="dnf install -y -q ./codo-$VER-1.${{ matrix.rpm }}.rpm"; remove="dnf remove -y -q codo" ;;
+              *) install="apt-get update -qq && apt-get install -y -qq ./codo_${VER}_${{ matrix.deb }}.deb"; remove="apt-get remove -y -qq codo" ;;
+            esac
+            docker run --rm -v "$PWD/pkgs:/pkgs:ro" -v "$PWD/bins:/bins:ro" -w /pkgs \
+              -e DEBIAN_FRONTEND=noninteractive -e CODO_LANG=en "$image" sh -c "
+                set -e
+                $install
+                ls -l /usr/bin/codo
+                p=\$(readlink -f \"\$(command -v codo)\" || true); [ \"\$p\" = /usr/bin/codo ] || { echo \"codo on PATH is '\$p'\"; exit 1; }
+                # installed byte for byte as built, not stripped
+                a=\$(sha256sum < /usr/bin/codo); b=\$(sha256sum < /bins/${{ matrix.name }})
+                [ \"\$a\" = \"\$b\" ] || { echo \"installed file differs: \$a vs \$b\"; exit 1; }
+                codo version
+                $remove
+                [ ! -e /usr/bin/codo ] || { echo 'remove left /usr/bin/codo'; exit 1; }"
+            echo "::endgroup::"
+          done

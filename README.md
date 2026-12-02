@@ -201,6 +201,19 @@ brew tap DomaAI/codo https://github.com/DomaAI/Codo && brew install codo
 scoop bucket add codo https://github.com/DomaAI/Codo; scoop install codo
 ```
 
+**Debian, Ubuntu** and **Fedora, RHEL** (x64 and arm64), a package that installs `/usr/bin/codo`:
+
+```bash
+# Debian, Ubuntu
+curl -fsSLO https://github.com/DomaAI/Codo/releases/latest/download/codo_$(dpkg --print-architecture).deb && sudo apt install ./codo_$(dpkg --print-architecture).deb
+# Fedora, RHEL
+sudo dnf install https://github.com/DomaAI/Codo/releases/latest/download/codo.$(uname -m).rpm
+```
+
+Every release has the packages with the version in the name (`codo_<version>_amd64.deb`,
+`codo-<version>-1.x86_64.rpm`) and the same files under stable names (`codo_amd64.deb`, `codo_arm64.deb`,
+`codo.x86_64.rpm`, `codo.aarch64.rpm`) for the links above. Run the same line again to update.
+
 Step by step help for every system (in Polish): **[domaai.pl/pobierz-codo](https://domaai.pl/pobierz-codo.html)**
 
 ## Works with
