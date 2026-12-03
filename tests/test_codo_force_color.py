@@ -12,7 +12,7 @@ os.environ["DOMA_CONFIG_DIR"] = tempfile.mkdtemp(prefix="codo-test-force-color-"
 os.environ["DOMA_API_URL"] = "http://127.0.0.1:9"
 os.environ["DOMA_NO_SYNC"] = "1"
 loader = importlib.machinery.SourceFileLoader(
-    "codo_force_color", str(Path(os.environ.get("CODO_FILE") or Path(__file__).resolve().parents[1] / "codo")))
+    "codo_force_color", str(Path(os.environ.get("CODO_FILE") or Path(__file__).resolve().parents[1] / "static/cli/doma")))
 spec = importlib.util.spec_from_loader(loader.name, loader)
 cli = importlib.util.module_from_spec(spec)
 loader.exec_module(cli)
