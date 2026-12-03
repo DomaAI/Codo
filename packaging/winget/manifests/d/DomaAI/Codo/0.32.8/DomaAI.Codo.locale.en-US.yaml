@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 PackageIdentifier: DomaAI.Codo
-PackageVersion: 0.32.7
+PackageVersion: 0.32.8
 PackageLocale: en-US
 Publisher: MADD
 PublisherUrl: https://domaai.pl
@@ -26,6 +26,6 @@ Tags:
 - gemini-cli
 - llm
 - automation
-ReleaseNotesUrl: https://github.com/DomaAI/Codo/releases/tag/v0.32.7
+ReleaseNotesUrl: https://github.com/DomaAI/Codo/releases/tag/v0.32.8
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0
