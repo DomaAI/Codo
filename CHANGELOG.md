@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.32.9
 
 - **Pasting the code from the email works in the Codo window.** The six boxes cut whatever was pasted to six characters before reading it, so `512 858` (with a space, as many mail apps show it) became five digits and a whole line like `Your code: 512858` became none. The field now takes the code out of any pasted text, also with a space or a dash in the middle.
 - **`codo doctor` in English.** The PATH and config rows were still in Polish with `CODO_LANG=en`.
