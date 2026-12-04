@@ -1,24 +1,24 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/hero/hero-dark.webp">
-    <img src="assets/hero/hero-light.webp" width="100%" alt="Codo">
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/hero/hero-dark.webp">
+    <img src="../../assets/hero/hero-light.webp" width="100%" alt="Codo">
   </picture>
 </p>
 
 <p align="center">
-  <a href="https://bymadd.pl/static/codo/mac/Codo.dmg"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/buttons/mac-dark.svg"><img src="assets/buttons/mac-light.svg" height="56" alt="macOS"></picture></a>
-  <a href="https://github.com/DomaAI/Codo/releases/latest/download/CodoSetup-x64.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/buttons/win-dark.svg"><img src="assets/buttons/win-light.svg" height="56" alt="Windows"></picture></a>
-  <a href="#install"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/buttons/linux-dark.svg"><img src="assets/buttons/linux-light.svg" height="56" alt="Linux"></picture></a>
+  <a href="https://bymadd.pl/static/codo/mac/Codo.dmg"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/buttons/mac-dark.svg"><img src="../../assets/buttons/mac-light.svg" height="56" alt="macOS"></picture></a>
+  <a href="https://github.com/DomaAI/Codo/releases/latest/download/CodoSetup-x64.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/buttons/win-dark.svg"><img src="../../assets/buttons/win-light.svg" height="56" alt="Windows"></picture></a>
+  <a href="#install"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/buttons/linux-dark.svg"><img src="../../assets/buttons/linux-light.svg" height="56" alt="Linux"></picture></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/DomaAI/Codo/stargazers"><img src="https://img.shields.io/github/stars/DomaAI/Codo?style=social" alt="GitHub stars"></a>
   <a href="https://github.com/DomaAI/Codo/releases/latest"><img src="https://img.shields.io/github/v/release/DomaAI/Codo" alt="release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-blue.svg" alt="Apache 2.0"></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-blue.svg" alt="Apache 2.0"></a>
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> ·
+  <a href="../../README.md">English</a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
   <a href="README.ja.md">日本語</a> ·
   <a href="README.ko.md">한국어</a> ·
@@ -35,7 +35,7 @@
 **Codo, zaten ödediğiniz kodlama ajanlarını tek bir ekipte birleştiren açık kaynaklı bir terminal ajanı ve masaüstü uygulamasıdır.** Claude aboneliğinizle Claude Code, ChatGPT aboneliğinizle Codex, Gemini CLI, Cursor CLI, GitHub Copilot CLI ve 20 tane daha, ayrıca herhangi bir API anahtarı veya yerel bir model. Hepsi tek bir konuşmayı paylaşır: bir abonelik sınırına ulaştığında sıradaki model aynı adımı tamamlar.
 
 <p align="center">
-  <img src="assets/demo/many-brains.webp" width="900" alt="Claude Code → Codex">
+  <img src="../../assets/demo/many-brains.webp" width="900" alt="Claude Code → Codex">
 </p>
 <p align="center"><sub>Claude Code görevin ortasında sınırına ulaşır. Codex aynı adımı tüm geçmiş, dosyalar ve planla birlikte devralır.</sub></p>
 
@@ -65,17 +65,19 @@ irm https://github.com/DomaAI/Codo/releases/latest/download/install.ps1 | iex
 scoop bucket add codo https://github.com/DomaAI/Codo; scoop install codo
 ```
 
+Diğer yollar (Nix, .deb ve .rpm paketleri, Docker, Python gerektirmeyen tek dosyalar): [README.md](../../README.md#install)
+
 ## Hızlı başlangıç
 
 ```bash
 codo login            # Codo'nun bir modelle nasıl konuşacağını seçin
-cd your-project
+cd projem
 codo                  # bu klasörde etkileşimli oturum
 codo ui               # uygulama penceresi
-codo team run "goal"  # bir ajan ekibi
+codo team run "hedef" # bir ajan ekibi
 ```
 
-Tam belgeler (İngilizce): **[README.md](README.md)** · Sorular ve fikirler: [Discussions](https://github.com/DomaAI/Codo/discussions)
+Tam belgeler (İngilizce): **[README.md](../../README.md)** · Sorular ve fikirler: [Discussions](https://github.com/DomaAI/Codo/discussions)
 
 Codo sizi bir sınırdan kurtardıysa, bir ⭐ diğer geliştiricilerin onu bulmasına yardım eder.
 

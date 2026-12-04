@@ -1,24 +1,24 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/hero/hero-dark.webp">
-    <img src="assets/hero/hero-light.webp" width="100%" alt="Codo">
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/hero/hero-dark.webp">
+    <img src="../../assets/hero/hero-light.webp" width="100%" alt="Codo">
   </picture>
 </p>
 
 <p align="center">
-  <a href="https://bymadd.pl/static/codo/mac/Codo.dmg"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/buttons/mac-dark.svg"><img src="assets/buttons/mac-light.svg" height="56" alt="macOS"></picture></a>
-  <a href="https://github.com/DomaAI/Codo/releases/latest/download/CodoSetup-x64.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/buttons/win-dark.svg"><img src="assets/buttons/win-light.svg" height="56" alt="Windows"></picture></a>
-  <a href="#install"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/buttons/linux-dark.svg"><img src="assets/buttons/linux-light.svg" height="56" alt="Linux"></picture></a>
+  <a href="https://bymadd.pl/static/codo/mac/Codo.dmg"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/buttons/mac-dark.svg"><img src="../../assets/buttons/mac-light.svg" height="56" alt="macOS"></picture></a>
+  <a href="https://github.com/DomaAI/Codo/releases/latest/download/CodoSetup-x64.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/buttons/win-dark.svg"><img src="../../assets/buttons/win-light.svg" height="56" alt="Windows"></picture></a>
+  <a href="#install"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/buttons/linux-dark.svg"><img src="../../assets/buttons/linux-light.svg" height="56" alt="Linux"></picture></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/DomaAI/Codo/stargazers"><img src="https://img.shields.io/github/stars/DomaAI/Codo?style=social" alt="GitHub stars"></a>
   <a href="https://github.com/DomaAI/Codo/releases/latest"><img src="https://img.shields.io/github/v/release/DomaAI/Codo" alt="release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-blue.svg" alt="Apache 2.0"></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-blue.svg" alt="Apache 2.0"></a>
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> ·
+  <a href="../../README.md">English</a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
   <a href="README.ja.md">日本語</a> ·
   <b>한국어</b> ·
@@ -35,7 +35,7 @@
 **Codo는 이미 구독 중인 코딩 에이전트를 하나의 팀으로 묶어 주는 오픈 소스 터미널 에이전트이자 데스크톱 앱입니다.** Claude 구독으로 Claude Code를, ChatGPT 구독으로 Codex를, 그리고 Gemini CLI, Cursor CLI, GitHub Copilot CLI 외 20개 에이전트와 모든 API 키, 로컬 모델까지 사용할 수 있습니다. 모두가 하나의 대화를 공유하므로, 한 구독이 한도에 도달하면 다음 모델이 같은 단계를 마무리합니다.
 
 <p align="center">
-  <img src="assets/demo/many-brains.webp" width="900" alt="Claude Code → Codex">
+  <img src="../../assets/demo/many-brains.webp" width="900" alt="Claude Code → Codex">
 </p>
 <p align="center"><sub>Claude Code가 작업 도중 한도에 도달합니다. Codex가 전체 기록, 파일, 계획을 그대로 이어받아 같은 단계를 계속합니다.</sub></p>
 
@@ -65,17 +65,19 @@ irm https://github.com/DomaAI/Codo/releases/latest/download/install.ps1 | iex
 scoop bucket add codo https://github.com/DomaAI/Codo; scoop install codo
 ```
 
+다른 설치 방법 (Nix, .deb 및 .rpm 패키지, Docker, Python 없이 실행되는 단일 파일): [README.md](../../README.md#install)
+
 ## 빠른 시작
 
 ```bash
 codo login            # Codo가 모델과 대화하는 방법 선택
-cd your-project
+cd my-project
 codo                  # 이 폴더에서 대화형 세션
 codo ui               # 앱 창
-codo team run "goal"  # 에이전트 팀
+codo team run "목표"    # 에이전트 팀
 ```
 
-전체 문서(영어): **[README.md](README.md)** · 질문과 아이디어: [Discussions](https://github.com/DomaAI/Codo/discussions)
+전체 문서(영어): **[README.md](../../README.md)** · 질문과 아이디어: [Discussions](https://github.com/DomaAI/Codo/discussions)
 
 Codo 덕분에 한도에서 벗어났다면 ⭐ 하나가 다른 개발자들이 Codo를 찾는 데 도움이 됩니다.
 
