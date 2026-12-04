@@ -146,7 +146,7 @@ class RealPowerShell(unittest.TestCase):
                              text=True, capture_output=True, env=env, timeout=120)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(res.stdout.splitlines(),
-                         ["1:completion", "2:powershell", "3:status stop", "4:vendor-model-a"], res.stderr)
+                         ["1:company completion", "2:powershell", "3:status stop", "4:vendor-model-a"], res.stderr)
 
 
 # Na Windows „bash” to zwykle launcher WSL (bez dystrybucji kończy się kodem 1), więc prawdziwe powłoki
