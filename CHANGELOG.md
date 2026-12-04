@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.33.0
 
 - **README in 12 languages.** New: French, Brazilian Portuguese, Korean, Italian, Turkish and Ukrainian, next to English, Simplified Chinese, Japanese, Spanish, German and Polish, with the same language bar in every file (#25). The translations live in [`docs/readme`](docs/readme), with an index for translators.
 - **Tab completion in PowerShell.** `codo completion powershell` prints a `Register-ArgumentCompleter` script for `codo`, `domaai` and `doma`; add it to your profile with `codo completion powershell >> $PROFILE` (#21).

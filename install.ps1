@@ -323,7 +323,7 @@ if ($ScriptName -eq "codo.py" -and -not $env:CODO_NO_SHORTCUT) {
     try {
         $programs = [Environment]::GetFolderPath("Programs")
         $ico = Join-Path $BinDir "codo.ico"
-        try { Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/DomaAI/Codo/main/assets/codo.ico" -OutFile $ico -TimeoutSec 20 } catch {}
+        try { Invoke-WebRequest -UseBasicParsing -Uri "$ApiUrl/static/codo/cli/codo.ico" -OutFile $ico -TimeoutSec 20 } catch {}
         $sh = New-Object -ComObject WScript.Shell
         $lnk = $sh.CreateShortcut((Join-Path $programs "Codo.lnk"))
         $lnk.TargetPath = $Python
