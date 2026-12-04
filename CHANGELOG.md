@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **README in 12 languages.** New: French, Brazilian Portuguese, Korean, Italian, Turkish and Ukrainian, next to English, Simplified Chinese, Japanese, Spanish, German and Polish, with the same language bar in every file (#25).
+- **Tab completion in PowerShell.** `codo completion powershell` prints a `Register-ArgumentCompleter` script for `codo`, `domaai` and `doma`; add it to your profile with `codo completion powershell >> $PROFILE` (#21).
+- **Tab completion offers real names.** `codo model <Tab>` lists the models from the last known list, your own accounts and the agents on this computer, `codo skills off <Tab>` your skills and `codo agents acp <Tab>` the agents with their own ACP mode, in bash, zsh, fish and PowerShell. The values come from the hidden `codo __complete`, which reads only local files and never the network (#24).
 - **Nix flake.** `nix run github:DomaAI/Codo` runs Codo and `nix profile install github:DomaAI/Codo` installs it, with Python 3 from nixpkgs. Background updates are off in the Nix package, it updates with `nix profile upgrade`. CI builds it on Linux and macOS (#26).
 - **Chocolatey package** in `packaging/chocolatey`: installs `codo-windows-x64.exe` with its SHA-256 sum from the release and puts `codo` on the PATH. Every release updates it, and CI packs, installs and uninstalls it on Windows. Submission to the Chocolatey community repository comes next (#27).
 
