@@ -8,7 +8,10 @@
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       # The version is read from the top of the single file, so the flake never needs a bump.
-      version = builtins.head (builtins.match ''.*\nVERSION = "([^"]+)".*'' (builtins.substring 0 8192 (builtins.readFile ./codo)));
+      head = builtins.substring 0 8192 (builtins.readFile ./codo);
+      lines = builtins.filter builtins.isString (builtins.split "\n" head);
+      found = builtins.filter (m: m != null) (map (builtins.match ''VERSION = "([^"]+)".*'') lines);
+      version = builtins.head (builtins.head found);
     in
     {
       packages = forAll (pkgs: rec {
