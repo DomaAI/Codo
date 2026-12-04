@@ -203,6 +203,41 @@ jobs:
             pacman -U --noconfirm codo-bin-*.pkg.tar.zst
             command -v codo
             CODO_LANG=en codo version'
+  # flake.nix: `nix run github:DomaAI/Codo` packages the script with Python 3 from nixpkgs.
+  nix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - run: nix flake check --print-build-logs
+      - run: nix build --print-build-logs
+      - name: The packaged codo runs and does not update itself
+        run: |
+          CODO_LANG=en ./result/bin/codo version
+          grep -q 'CODO_NO_AUTO_UPDATE' result/bin/codo
+          CODO_LANG=en nix run . -- version
+  # Chocolatey package from packaging/chocolatey, installed from the local folder.
+  chocolatey:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: choco pack and install
+        shell: pwsh
+        run: |
+          choco pack packaging/chocolatey/codo.nuspec --outputdirectory pkg
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          choco install codo --source "'$PWD\pkg;https://community.chocolatey.org/api/v2/'" -y --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:CODO_LANG = 'en'
+          & "$env:ChocolateyInstall\bin\codo.exe" version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          choco uninstall codo -y
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (Test-Path "$env:ChocolateyInstall\bin\codo.exe") { throw 'shim left after uninstall' }
   # .deb and .rpm from a PyInstaller build, installed with apt and dnf as in the README.
   linux-packages:
     strategy:

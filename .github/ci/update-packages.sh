@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rewrites Formula/codo.rb, bucket/codo.json and the AUR codo-bin PKGBUILD + .SRCINFO for a release.
+# Rewrites Formula/codo.rb, bucket/codo.json, the AUR codo-bin PKGBUILD + .SRCINFO and the Chocolatey package for a release.
 #   update-packages.sh <version without v> <path to SHA256SUMS>
 set -euo pipefail
 ver="$1"; sums="$2"
@@ -40,4 +40,16 @@ for name in ("PKGBUILD", ".SRCINFO"):
     for a, b in subs:
         t = re.sub(a, b, t, flags=re.M)
     f.write_text(t)
+PY
+# Chocolatey: version in the nuspec, version and checksum of codo-windows-x64.exe in the install script.
+python3 - packaging/chocolatey "$ver" "$w" <<'PY'
+import re, sys
+from pathlib import Path
+d, ver, h = sys.argv[1:]
+n = Path(d) / "codo.nuspec"
+n.write_text(re.sub(r"<version>[^<]*</version>", f"<version>{ver}</version>", n.read_text(), count=1))
+i = Path(d) / "tools" / "chocolateyinstall.ps1"
+t = re.sub(r"^\$version\s*=\s*'[^']*'", f"$version  = '{ver}'", i.read_text(), flags=re.M)
+t = re.sub(r"^\$checksum\s*=\s*'[0-9a-f]{64}'", f"$checksum = '{h}'", t, flags=re.M)
+i.write_text(t)
 PY

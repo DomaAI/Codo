@@ -201,6 +201,15 @@ brew tap DomaAI/codo https://github.com/DomaAI/Codo && brew install codo
 scoop bucket add codo https://github.com/DomaAI/Codo; scoop install codo
 ```
 
+**Nix** (Linux, macOS), straight from this repository:
+
+```bash
+nix run github:DomaAI/Codo            # try it
+nix profile install github:DomaAI/Codo
+```
+
+The Nix package updates with Nix (`nix profile upgrade`), not by itself.
+
 **Debian, Ubuntu** and **Fedora, RHEL** (x64 and arm64), a package that installs `/usr/bin/codo`:
 
 ```bash

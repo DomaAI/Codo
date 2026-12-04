@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kept up to date by .github/ci/update-packages.sh on every release. -->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>codo</id>
+    <version>0.32.9</version>
+    <title>Codo</title>
+    <authors>DomaAI</authors>
+    <owners>DomaAI</owners>
+    <projectUrl>https://github.com/DomaAI/Codo</projectUrl>
+    <projectSourceUrl>https://github.com/DomaAI/Codo</projectSourceUrl>
+    <docsUrl>https://github.com/DomaAI/Codo#readme</docsUrl>
+    <bugTrackerUrl>https://github.com/DomaAI/Codo/issues</bugTrackerUrl>
+    <releaseNotes>https://github.com/DomaAI/Codo/blob/main/CHANGELOG.md</releaseNotes>
+    <licenseUrl>https://github.com/DomaAI/Codo/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <iconUrl>https://raw.githubusercontent.com/DomaAI/Codo/main/assets/codo.ico</iconUrl>
+    <tags>ai agents cli claude-code codex gemini-cli llm mcp automation bots</tags>
+    <summary>AI agents and bots on the plans you already pay for.</summary>
+    <description>Build AI agents and bots that work on their own: on a schedule or an event, with real tools, reporting on Telegram, Discord or Slack. On the plans you already pay for: Claude Code, Codex, Gemini CLI, Cursor CLI, Copilot CLI and 20 more ACP agents, any API or a local model.
+
+This package installs the single file `codo.exe` (no Python needed) and puts `codo` on the PATH. Upgrade with `choco upgrade codo`.</description>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

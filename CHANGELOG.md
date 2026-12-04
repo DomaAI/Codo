@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Nix flake.** `nix run github:DomaAI/Codo` runs Codo and `nix profile install github:DomaAI/Codo` installs it, with Python 3 from nixpkgs. Background updates are off in the Nix package, it updates with `nix profile upgrade`. CI builds it on Linux and macOS (#26).
+- **Chocolatey package** in `packaging/chocolatey`: installs `codo-windows-x64.exe` with its SHA-256 sum from the release and puts `codo` on the PATH. Every release updates it, and CI packs, installs and uninstalls it on Windows. Submission to the Chocolatey community repository comes next (#27).
+
 ## 0.32.9
 
 - **Pasting the code from the email works in the Codo window.** The six boxes cut whatever was pasted to six characters before reading it, so `512 858` (with a space, as many mail apps show it) became five digits and a whole line like `Your code: 512858` became none. The field now takes the code out of any pasted text, also with a space or a dash in the middle.
