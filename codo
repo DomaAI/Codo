@@ -13365,7 +13365,7 @@ HELP_TEXT = """\
   codo link | unlink           stałe połączenie folderu (autostart mostka)
   codo update                  aktualizacja do najnowszej wersji
   codo doctor                  diagnoza: połączenie, konto, PATH, autostart
-  codo completion SHELL        podpowiedzi Tab: bash, zsh albo fish (codo completion zsh > ~/.zfunc/_codo)
+  codo completion SHELL        podpowiedzi Tab: bash, zsh, fish albo powershell (codo completion zsh > ~/.zfunc/_codo)
   codo skills [usun|przywroc]  umiejętności: własne agenta (projekt, globalne, archiwum) i z GitHuba
 
 {h_flagi}
@@ -13394,7 +13394,7 @@ def print_help() -> None:
         h_flagi=bold(_L("Flagi")), h_repl=bold(_L("W trybie interaktywnym"))))
 
 
-# ── Podpowiedzi Tab w powłoce (codo completion bash|zsh|fish, issue #5) ─────────────────────────
+# ── Podpowiedzi Tab w powłoce (codo completion bash|zsh|fish|powershell, issue #5, #21, #24) ─────────────────────────
 # Skrypt idzie na stdout bez kolorów i bez sieci, więc działa też przekierowany do pliku.
 # Na razie komendy najwyższego poziomu i kilka podkomend; flagi mogą dojść później.
 _COMPLETION_CMDS = (
@@ -13418,34 +13418,96 @@ _COMPLETION_SUBS = {
     "login": ("domaai", "maddlabs", "agent", "endpoint", *(p[0] for p in _ENDPOINT_PRESETS)),
     "lang": ("pl", "en"),
     "update": ("--auto", "--force"),
-    "completion": ("bash", "zsh", "fish"),
+    "agents": ("on", "off", "fallback", "acp"),
+    "skill": ("use", "clear", "add", "remove"),
+    "skills": ("on", "off", "remove", "restore", "delete"),
+    "completion": ("bash", "zsh", "fish", "powershell"),
 }
 _COMPLETION_NAMES = ("codo", "domaai", "doma")
+# Pozycje, dla których skrypt pyta `codo __complete RODZAJ` o prawdziwe wartości (issue #24):
+# 2. słowo po komendzie (model) albo 3. słowo po komendzie i podkomendzie (skills on NAZWA, agents acp AGENT).
+_COMPLETION_DYNAMIC = {("model",): "model", ("skills", "on"): "skills", ("skills", "off"): "skills",
+                       ("skills", "remove"): "skills", ("skills", "restore"): "skills",
+                       ("skills", "delete"): "skills", ("agents", "acp"): "agents"}
+
+
+def completion_values(kind: str) -> list[str]:
+    """Wartości do podpowiedzi Tab, tylko z dysku i PATH, nigdy z sieci; przy błędzie pusta lista."""
+    out: list[str] = []
+    try:
+        if kind == "model":
+            for m in ((_models_cache_get("domaai") or {}).get("models") or []):
+                if isinstance(m, dict) and m.get("id"):
+                    out.append(str(m["id"]))
+            for m in ((_models_cache_get("maddlabs") or {}).get("data") or []):
+                if isinstance(m, dict) and m.get("id"):
+                    out.append(str(m["id"]))
+            for acct, ep in endpoint_accounts().items():
+                if isinstance(ep, dict) and ep.get("model"):
+                    out.append(f"@{acct}/{ep['model']}")
+            out += [f"agent:{k}" for k, _p in agents_available()]
+        elif kind == "skills":
+            out += [x["name"] for x in own_skills_list()] + [x["id"] for x in skills_list()]
+        elif kind == "agents":
+            out += [k for k, v in _AGENTS.items() if v.get("native") and "acp" in v]
+    except Exception:  # noqa: BLE001 — podpowiedzi nie mogą psuć powłoki
+        return []
+    return list(dict.fromkeys(v for v in out if v and not any(c.isspace() for c in v)))
+
+
+def cmd_complete_values(args: list[str]) -> int:
+    """Ukryte `codo __complete model|skills|agents`: jedna wartość w linii, bez kolorów, cisza przy błędzie."""
+    for v in completion_values(args[0] if args else ""):
+        sys.stdout.write(v + "\n")
+    return 0
 
 
 def completion_script(shell: str) -> str | None:
-    """Skrypt podpowiedzi dla bash, zsh albo fish; None dla innej powłoki."""
+    """Skrypt podpowiedzi dla bash, zsh, fish albo PowerShell; None dla innej powłoki."""
     names = " ".join(c for c, _ in _COMPLETION_CMDS)
+    dyn2 = {k[0]: v for k, v in _COMPLETION_DYNAMIC.items() if len(k) == 1}
+    dyn3 = {k: v for k, v in _COMPLETION_DYNAMIC.items() if len(k) == 2}
     if shell == "bash":
         cases = "".join(f'        {k}) COMPREPLY=($(compgen -W "{" ".join(v)}" -- "$cur")) ;;\n'
-                        for k, v in _COMPLETION_SUBS.items())
+                        for k, v in _COMPLETION_SUBS.items() if k not in dyn2)
+        cases += "".join(f'        {k}) _codo_values {v} ;;\n' for k, v in dyn2.items())
+        cases3 = "".join(f'        "{a} {b}") _codo_values {v} ;;\n' for (a, b), v in dyn3.items())
         return ("# bash completion for codo\n"
                 "# Install: codo completion bash > ~/.local/share/bash-completion/completions/codo\n"
+                "_codo_values() {\n"
+                '    local IFS=$\'\\n\'\n'
+                '    COMPREPLY=($(compgen -W "$("${words[0]}" __complete "$1" 2>/dev/null)" -- "$cur"))\n'
+                "    # agent:claude: bash also splits words on ':', so drop the part already typed (bash-completion)\n"
+                "    declare -F __ltrim_colon_completions >/dev/null && __ltrim_colon_completions \"$cur\"\n"
+                "}\n"
                 "_codo() {\n"
-                '    local cur="${COMP_WORDS[COMP_CWORD]}"\n'
+                "    local cur words cword\n"
+                "    if declare -F _get_comp_words_by_ref >/dev/null; then\n"
+                "        _get_comp_words_by_ref -n : cur words cword\n"
+                "    else\n"
+                '        cur="${COMP_WORDS[COMP_CWORD]}"; words=("${COMP_WORDS[@]}"); cword=$COMP_CWORD\n'
+                "    fi\n"
                 "    COMPREPLY=()\n"
-                "    if [ \"$COMP_CWORD\" -eq 1 ]; then\n"
+                "    if [ \"$cword\" -eq 1 ]; then\n"
                 f'        COMPREPLY=($(compgen -W "{names}" -- "$cur"))\n'
-                "    elif [ \"$COMP_CWORD\" -eq 2 ]; then\n"
-                '        case "${COMP_WORDS[1]}" in\n'
+                "    elif [ \"$cword\" -eq 2 ]; then\n"
+                '        case "${words[1]}" in\n'
                 f"{cases}"
+                "        esac\n"
+                "    elif [ \"$cword\" -eq 3 ]; then\n"
+                '        case "${words[1]} ${words[2]}" in\n'
+                f"{cases3}"
                 "        esac\n"
                 "    fi\n"
                 "}\n"
                 f"complete -F _codo {' '.join(_COMPLETION_NAMES)}\n")
     if shell == "zsh":
         cmds = "".join(f"    '{c}:{d}'\n" for c, d in _COMPLETION_CMDS)
-        cases = "".join(f"        {k}) compadd -- {' '.join(v)} ;;\n" for k, v in _COMPLETION_SUBS.items())
+        cases = "".join(f"        {k}) compadd -- {' '.join(v)} ;;\n" for k, v in _COMPLETION_SUBS.items() if k not in dyn2)
+        cases += "".join(f'        {k}) compadd -- ${{(f)"$($words[1] __complete {v} 2>/dev/null)"}} ;;\n'
+                         for k, v in dyn2.items())
+        cases3 = "".join(f'        "{a} {b}") compadd -- ${{(f)"$($words[1] __complete {v} 2>/dev/null)"}} ;;\n'
+                         for (a, b), v in dyn3.items())
         return (f"#compdef {' '.join(_COMPLETION_NAMES)}\n"
                 "# zsh completion for codo\n"
                 "# Install: codo completion zsh > ~/.zfunc/_codo  (with fpath+=~/.zfunc before compinit)\n"
@@ -13460,6 +13522,10 @@ def completion_script(shell: str) -> str | None:
                 "    case $words[2] in\n"
                 f"{cases}"
                 "    esac\n"
+                "  elif (( CURRENT == 4 )); then\n"
+                '    case "$words[2] $words[3]" in\n'
+                f"{cases3}"
+                "    esac\n"
                 "  fi\n"
                 "}\n"
                 'if [ "$funcstack[1]" = "_codo" ]; then\n'
@@ -13471,17 +13537,64 @@ def completion_script(shell: str) -> str | None:
         lines = ["# fish completion for codo",
                  "# Install: codo completion fish > ~/.config/fish/completions/codo.fish"]
         lines += [f"complete -c codo -f -n __fish_use_subcommand -a {c} -d '{d}'" for c, d in _COMPLETION_CMDS]
-        lines += [f"complete -c codo -f -n '__fish_seen_subcommand_from {k}' -a '{' '.join(v)}'"
-                  for k, v in _COMPLETION_SUBS.items()]
+        lines += [f"complete -c codo -f -n '__fish_seen_subcommand_from {k}; and test (count (commandline -opc)) -eq 2' "
+                  f"-a '{' '.join(v)}'" for k, v in _COMPLETION_SUBS.items() if k not in dyn2]
+        lines += [f"complete -c codo -f -n '__fish_seen_subcommand_from {k}; and test (count (commandline -opc)) -eq 2' "
+                  f"-a '(codo __complete {v} 2>/dev/null)'" for k, v in dyn2.items()]
+        lines += [f"complete -c codo -f -n 'test (count (commandline -opc)) -eq 3; and test (commandline -opc)[2] = {a}; "
+                  f"and test (commandline -opc)[3] = {b}' -a '(codo __complete {v} 2>/dev/null)'" for (a, b), v in dyn3.items()]
         lines += [f"complete -c {n} -w codo" for n in _COMPLETION_NAMES[1:]]
         return "\n".join(lines) + "\n"
+    if shell == "powershell":
+        def q(x: str) -> str:
+            return "'" + x.replace("'", "''") + "'"
+        cmds = "".join(f"        @({q(c)}, {q(d)})\n" for c, d in _COMPLETION_CMDS)
+        subs = "".join(f"        {q(k)} = @({', '.join(q(x) for x in v)})\n" for k, v in _COMPLETION_SUBS.items() if k not in dyn2)
+        dyn = "".join(f"        {q(' '.join(k))} = {q(v)}\n" for k, v in _COMPLETION_DYNAMIC.items())
+        return ("# PowerShell completion for codo\n"
+                "# Install: codo completion powershell >> $PROFILE   (or: codo completion powershell | Out-String | Invoke-Expression)\n"
+                f"Register-ArgumentCompleter -Native -CommandName {', '.join(_COMPLETION_NAMES)} -ScriptBlock {{\n"
+                "    param($wordToComplete, $commandAst, $cursorPosition)\n"
+                "    $cmds = @(\n"
+                f"{cmds}"
+                "    )\n"
+                "    $subs = @{\n"
+                f"{subs}"
+                "    }\n"
+                "    $dynamic = @{\n"
+                f"{dyn}"
+                "    }\n"
+                "    $words = @($commandAst.CommandElements | Where-Object { $_.Extent.EndOffset -le $cursorPosition } |\n"
+                "        ForEach-Object { $_.Extent.Text })\n"
+                "    if ($wordToComplete -and $words.Count -gt 0 -and $words[-1] -eq $wordToComplete) {\n"
+                "        $words = @($words | Select-Object -SkipLast 1)\n"
+                "    }\n"
+                "    $exe = $words[0]\n"
+                "    $done = @($words | Select-Object -Skip 1)\n"
+                "    $items = @()\n"
+                "    if ($done.Count -eq 0) {\n"
+                "        $items = $cmds | ForEach-Object { ,@($_[0], $_[1]) }\n"
+                "    } else {\n"
+                "        $key = $done -join ' '\n"
+                "        if ($dynamic.ContainsKey($key)) {\n"
+                "            $items = @(& $exe __complete $dynamic[$key] 2>$null) | Where-Object { $_ } | ForEach-Object { ,@($_, $_) }\n"
+                "        } elseif ($done.Count -eq 1 -and $subs.ContainsKey($done[0])) {\n"
+                "            $items = $subs[$done[0]] | ForEach-Object { ,@($_, $_) }\n"
+                "        }\n"
+                "    }\n"
+                "    foreach ($item in $items) {\n"
+                "        if ($item[0] -like \"$wordToComplete*\") {\n"
+                "            [System.Management.Automation.CompletionResult]::new($item[0], $item[0], 'ParameterValue', $item[1])\n"
+                "        }\n"
+                "    }\n"
+                "}\n")
     return None
 
 
 def cmd_completion(args: list[str]) -> int:
     script = completion_script(args[0] if args else "")
     if script is None:
-        print(_L("Użycie: codo completion bash|zsh|fish"), file=sys.stderr)
+        print(_L("Użycie: codo completion bash|zsh|fish|powershell"), file=sys.stderr)
         return 2
     sys.stdout.write(script)
     return 0
@@ -32365,6 +32478,8 @@ def main() -> int:
         return cmd_group(sys.argv[2:])
     if sys.argv[1:2] == ["completion"]:
         return cmd_completion(sys.argv[2:])
+    if sys.argv[1:2] == ["__complete"]:
+        return cmd_complete_values(sys.argv[2:])
     args = sys.argv[1:]
     auto_yes = "--yes" in args or "-y" in args
     args = [a for a in args if a not in ("--yes", "-y")]
@@ -55400,7 +55515,7 @@ _EN = {
 "Składam odpowiedź": "Composing answer",
 "Sprawdzam tropy": "Checking leads",
 "Łączę fakty": "Connecting facts",
-"{title}\n\n{h_start}\n  codo                         tryb interaktywny (rozmowa z agentem w tym folderze)\n  codo \"zadanie\"               jedno zadanie i koniec\n  codo -c | codo resume        wznów ostatnią rozmowę w folderze | wybierz z listy\n  codo -p \"zadanie\" [--json]   bez interfejsu, do skryptów: na wyjściu tylko odpowiedź\n                               (cat błąd.log | codo -p \"wyjaśnij\"; bez --yes nic nie uruchamia)\n  codo work \"cel\"              maraton: samodzielna praca do skutku, nawet godzinami i dniami\n    --bg --yes                 w tle (przeżywa zamknięcie terminala), --resume wznawia\n    --budget KR --hours H      twarde limity (domyślnie 3000 kr i 24 h; --days D)\n  codo work status|log -f|stop stan, dziennik na żywo, zatrzymanie\n  codo work add \"cel\"          kolejka celów robionych po kolei\n  codo serve [--yes]           mostek: zarządzaj tym folderem z czatu na madd.im/czat\n  codo ui [FOLDER]             okno Codo w przeglądarce: rozmowa, zgody, zmiany w plikach\n    --no-browser --port N      bez otwierania przeglądarki, stały port\n  codo team run \"cel\"          zespół agentów: prowadzący dzieli pracę, każdy członek w swojej kopii\n    --szablon X --bg --yes      szablony: para, produkt, naprawa, przeglad (codo team szablony)\n    --czlonek \"id:mózg:rola\"   własny skład; --budget KR --hours H --rownolegle N --bez-kopii\n  codo team status|log -f|stop|resume|apply|clean [ID]\n                               stan, dziennik, zatrzymanie, wznowienie, scalenie do projektu, sprzątanie\n  codo team plan|merge ID …    decyzja o planie albo scaleniu zadania; apply ID --pr otwiera PR\n\n{h_konto}\n  codo login                   logowanie przez przeglądarkę (--password = hasłem)\n  codo pair [KOD]              parowanie kodem z DomaAI Web → Codo\n  codo logout | unpair         wylogowanie / usunięcie parowania\n  codo status                  konto, folder, model, wersja\n  codo login openai            własny klucz: openai, anthropic, xai, google, mistral,\n                               deepseek, groq, openrouter, ollama, lmstudio albo URL /v1\n  codo konta [dodaj|usuń|użyj] podłączone konta API (kilka naraz, model: @xai/grok-4)\n  codo agenci                  Claude Code, Codex, Gemini CLI i agenci ACP z tego komputera\n  codo login agent             bez konta: pracują agenci z tego komputera, na Twoim planie\n\n{h_ustaw}\n  codo model [ID]              wybór modelu SI (bez ID = lista dostępnych)\n  codo link | unlink           stałe połączenie folderu (autostart mostka)\n  codo update                  aktualizacja do najnowszej wersji\n  codo doctor                  diagnoza: połączenie, konto, PATH, autostart\n  codo completion SHELL        podpowiedzi Tab: bash, zsh albo fish (codo completion zsh > ~/.zfunc/_codo)\n  codo skills [usun|przywroc]  umiejętności: własne agenta (projekt, globalne, archiwum) i z GitHuba\n\n{h_flagi}\n  --yes, -y                    zgoda z góry na komendy shell, instalacje, testy\n  --model ID                   model tylko dla tego uruchomienia\n  --effort POZIOM              wysiłek: low, medium, high, xhigh, max (też /effort)\n  --dir ŚCIEŻKA                pracuj w innym folderze\n  --site URL                   adres strony (dla mostka)\n\n{h_repl}\n  /help /commands /effort /resume /compact /init /todos /model /skill /skills /undo /diff /files /plan /pwd /cost\n  /clear /status /yes /work /zespol /konta /agenci /exit\n  @ścieżka dołącza plik lub folder (Tab podpowiada) · !polecenie uruchamia komendę od razu\n  Własne komendy: .codo/commands/NAZWA.md w projekcie albo ~/.config/doma/commands/NAZWA.md\n  Wiele linii: zakończ linię znakiem \\ albo otocz tekst trzema cudzysłowami \"\"\".\n\nPlik Codo.md w folderze to pamięć projektu: agent czyta go na starcie (DOMAAI.md też).\nKażda zmiana pliku ma kopię zapasową (.doma/backups), /undo cofa ostatnią.\n": "{title}\n\n{h_start}\n  codo                         interactive mode (conversation with the agent in this folder)\n  codo \"task\"                  one task and done\n  codo -c | codo resume        resume the last conversation in the folder | pick from a list\n  codo -p \"task\" [--json]      no interface, for scripts: only the answer is printed\n                               (cat error.log | codo -p \"explain\"; without --yes it runs nothing)\n  codo work \"goal\"             marathon: works on its own until done, even for hours and days\n    --bg --yes                 in the background (survives closing the terminal), --resume resumes\n    --budget CR --hours H      hard limits (default 3000 cr and 24 h; --days D)\n  codo work status|log -f|stop status, live log, stop\n  codo work add \"goal\"         queue of goals handled one by one\n  codo serve [--yes]           bridge: manage this folder from the chat at madd.im/czat\n  codo ui [FOLDER]             Codo window in the browser: chat, approvals, file changes\n    --no-browser --port N      do not open the browser, fixed port\n  codo team run \"goal\"         agent team: the lead splits the work, each member in its own copy\n    --szablon X --bg --yes      templates: para, produkt, naprawa, przeglad (codo team szablony)\n    --czlonek \"id:brain:role\"  custom members; --budget CR --hours H --rownolegle N --bez-kopii\n  codo team status|log -f|stop|resume|apply|clean [ID]\n                               status, live log, stop, resume, merge into the project, clean up\n  codo team plan|merge ID …    decide on the plan or on merging a task; apply ID --pr opens a PR\n\n{h_konto}\n  codo login                   log in through the browser (--password = with a password)\n  codo pair [CODE]             pair with a code from DomaAI Web → Codo\n  codo logout | unpair         log out / remove pairing\n  codo status                  account, folder, model, version\n  codo login openai            own key: openai, anthropic, xai, google, mistral,\n                               deepseek, groq, openrouter, ollama, lmstudio or a /v1 URL\n  codo accounts [add|remove|use] connected API accounts (several at once, model: @xai/grok-4)\n  codo agents                  Claude Code, Codex, Gemini CLI and ACP agents from this computer\n  codo login agent             no account: agents from this computer work, on your plan\n\n{h_ustaw}\n  codo model [ID]              choose the AI model (without ID = list of available ones)\n  codo link | unlink           permanent folder connection (bridge autostart)\n  codo update                  update to the latest version\n  codo doctor                  diagnostics: connection, account, PATH, autostart\n  codo completion SHELL        Tab completion: bash, zsh or fish (codo completion zsh > ~/.zfunc/_codo)\n  codo skills [rm|restore]     skills: the agent's own (project, global, archive) and from GitHub\n\n{h_flagi}\n  --yes, -y                    consent in advance to shell commands, installs, tests\n  --model ID                   model for this run only\n  --effort LEVEL               effort: low, medium, high, xhigh, max (also /effort)\n  --dir PATH                   work in a different folder\n  --site URL                   site address (for the bridge)\n\n{h_repl}\n  /help /commands /effort /resume /compact /init /todos /model /skill /skills /undo /diff /files /plan /pwd /cost\n  /clear /status /yes /work /zespol /accounts /agents /exit\n  @path attaches a file or folder (Tab suggests) · !command runs a command right away\n  Custom commands: .codo/commands/NAME.md in the project or ~/.config/doma/commands/NAME.md\n  Multiple lines: end the line with \\ or wrap the text in three quotes \"\"\".\n\nThe Codo.md file in the folder is the project memory: the agent reads it at startup (DOMAAI.md too).\nEvery file change has a backup (.doma/backups), /undo reverts the last one.\n",
+"{title}\n\n{h_start}\n  codo                         tryb interaktywny (rozmowa z agentem w tym folderze)\n  codo \"zadanie\"               jedno zadanie i koniec\n  codo -c | codo resume        wznów ostatnią rozmowę w folderze | wybierz z listy\n  codo -p \"zadanie\" [--json]   bez interfejsu, do skryptów: na wyjściu tylko odpowiedź\n                               (cat błąd.log | codo -p \"wyjaśnij\"; bez --yes nic nie uruchamia)\n  codo work \"cel\"              maraton: samodzielna praca do skutku, nawet godzinami i dniami\n    --bg --yes                 w tle (przeżywa zamknięcie terminala), --resume wznawia\n    --budget KR --hours H      twarde limity (domyślnie 3000 kr i 24 h; --days D)\n  codo work status|log -f|stop stan, dziennik na żywo, zatrzymanie\n  codo work add \"cel\"          kolejka celów robionych po kolei\n  codo serve [--yes]           mostek: zarządzaj tym folderem z czatu na madd.im/czat\n  codo ui [FOLDER]             okno Codo w przeglądarce: rozmowa, zgody, zmiany w plikach\n    --no-browser --port N      bez otwierania przeglądarki, stały port\n  codo team run \"cel\"          zespół agentów: prowadzący dzieli pracę, każdy członek w swojej kopii\n    --szablon X --bg --yes      szablony: para, produkt, naprawa, przeglad (codo team szablony)\n    --czlonek \"id:mózg:rola\"   własny skład; --budget KR --hours H --rownolegle N --bez-kopii\n  codo team status|log -f|stop|resume|apply|clean [ID]\n                               stan, dziennik, zatrzymanie, wznowienie, scalenie do projektu, sprzątanie\n  codo team plan|merge ID …    decyzja o planie albo scaleniu zadania; apply ID --pr otwiera PR\n\n{h_konto}\n  codo login                   logowanie przez przeglądarkę (--password = hasłem)\n  codo pair [KOD]              parowanie kodem z DomaAI Web → Codo\n  codo logout | unpair         wylogowanie / usunięcie parowania\n  codo status                  konto, folder, model, wersja\n  codo login openai            własny klucz: openai, anthropic, xai, google, mistral,\n                               deepseek, groq, openrouter, ollama, lmstudio albo URL /v1\n  codo konta [dodaj|usuń|użyj] podłączone konta API (kilka naraz, model: @xai/grok-4)\n  codo agenci                  Claude Code, Codex, Gemini CLI i agenci ACP z tego komputera\n  codo login agent             bez konta: pracują agenci z tego komputera, na Twoim planie\n\n{h_ustaw}\n  codo model [ID]              wybór modelu SI (bez ID = lista dostępnych)\n  codo link | unlink           stałe połączenie folderu (autostart mostka)\n  codo update                  aktualizacja do najnowszej wersji\n  codo doctor                  diagnoza: połączenie, konto, PATH, autostart\n  codo completion SHELL        podpowiedzi Tab: bash, zsh, fish albo powershell (codo completion zsh > ~/.zfunc/_codo)\n  codo skills [usun|przywroc]  umiejętności: własne agenta (projekt, globalne, archiwum) i z GitHuba\n\n{h_flagi}\n  --yes, -y                    zgoda z góry na komendy shell, instalacje, testy\n  --model ID                   model tylko dla tego uruchomienia\n  --effort POZIOM              wysiłek: low, medium, high, xhigh, max (też /effort)\n  --dir ŚCIEŻKA                pracuj w innym folderze\n  --site URL                   adres strony (dla mostka)\n\n{h_repl}\n  /help /commands /effort /resume /compact /init /todos /model /skill /skills /undo /diff /files /plan /pwd /cost\n  /clear /status /yes /work /zespol /konta /agenci /exit\n  @ścieżka dołącza plik lub folder (Tab podpowiada) · !polecenie uruchamia komendę od razu\n  Własne komendy: .codo/commands/NAZWA.md w projekcie albo ~/.config/doma/commands/NAZWA.md\n  Wiele linii: zakończ linię znakiem \\ albo otocz tekst trzema cudzysłowami \"\"\".\n\nPlik Codo.md w folderze to pamięć projektu: agent czyta go na starcie (DOMAAI.md też).\nKażda zmiana pliku ma kopię zapasową (.doma/backups), /undo cofa ostatnią.\n": "{title}\n\n{h_start}\n  codo                         interactive mode (conversation with the agent in this folder)\n  codo \"task\"                  one task and done\n  codo -c | codo resume        resume the last conversation in the folder | pick from a list\n  codo -p \"task\" [--json]      no interface, for scripts: only the answer is printed\n                               (cat error.log | codo -p \"explain\"; without --yes it runs nothing)\n  codo work \"goal\"             marathon: works on its own until done, even for hours and days\n    --bg --yes                 in the background (survives closing the terminal), --resume resumes\n    --budget CR --hours H      hard limits (default 3000 cr and 24 h; --days D)\n  codo work status|log -f|stop status, live log, stop\n  codo work add \"goal\"         queue of goals handled one by one\n  codo serve [--yes]           bridge: manage this folder from the chat at madd.im/czat\n  codo ui [FOLDER]             Codo window in the browser: chat, approvals, file changes\n    --no-browser --port N      do not open the browser, fixed port\n  codo team run \"goal\"         agent team: the lead splits the work, each member in its own copy\n    --szablon X --bg --yes      templates: para, produkt, naprawa, przeglad (codo team szablony)\n    --czlonek \"id:brain:role\"  custom members; --budget CR --hours H --rownolegle N --bez-kopii\n  codo team status|log -f|stop|resume|apply|clean [ID]\n                               status, live log, stop, resume, merge into the project, clean up\n  codo team plan|merge ID …    decide on the plan or on merging a task; apply ID --pr opens a PR\n\n{h_konto}\n  codo login                   log in through the browser (--password = with a password)\n  codo pair [CODE]             pair with a code from DomaAI Web → Codo\n  codo logout | unpair         log out / remove pairing\n  codo status                  account, folder, model, version\n  codo login openai            own key: openai, anthropic, xai, google, mistral,\n                               deepseek, groq, openrouter, ollama, lmstudio or a /v1 URL\n  codo accounts [add|remove|use] connected API accounts (several at once, model: @xai/grok-4)\n  codo agents                  Claude Code, Codex, Gemini CLI and ACP agents from this computer\n  codo login agent             no account: agents from this computer work, on your plan\n\n{h_ustaw}\n  codo model [ID]              choose the AI model (without ID = list of available ones)\n  codo link | unlink           permanent folder connection (bridge autostart)\n  codo update                  update to the latest version\n  codo doctor                  diagnostics: connection, account, PATH, autostart\n  codo completion SHELL        Tab completion: bash, zsh, fish or powershell (codo completion zsh > ~/.zfunc/_codo)\n  codo skills [rm|restore]     skills: the agent's own (project, global, archive) and from GitHub\n\n{h_flagi}\n  --yes, -y                    consent in advance to shell commands, installs, tests\n  --model ID                   model for this run only\n  --effort LEVEL               effort: low, medium, high, xhigh, max (also /effort)\n  --dir PATH                   work in a different folder\n  --site URL                   site address (for the bridge)\n\n{h_repl}\n  /help /commands /effort /resume /compact /init /todos /model /skill /skills /undo /diff /files /plan /pwd /cost\n  /clear /status /yes /work /zespol /accounts /agents /exit\n  @path attaches a file or folder (Tab suggests) · !command runs a command right away\n  Custom commands: .codo/commands/NAME.md in the project or ~/.config/doma/commands/NAME.md\n  Multiple lines: end the line with \\ or wrap the text in three quotes \"\"\".\n\nThe Codo.md file in the folder is the project memory: the agent reads it at startup (DOMAAI.md too).\nEvery file change has a backup (.doma/backups), /undo reverts the last one.\n",
 "Streszczenie wcześniejszej części rozmowy:\n": "Summary of the earlier part of the conversation:\n",
 "Claude Code": "Claude Code",
 "plan Claude": "Claude plan",
@@ -55793,7 +55908,7 @@ _EN.update({
     "Konfiguracja": "Config",
 })
 _EN.update({
-    "Użycie: codo completion bash|zsh|fish": "Usage: codo completion bash|zsh|fish",
+    "Użycie: codo completion bash|zsh|fish|powershell": "Usage: codo completion bash|zsh|fish|powershell",
 })
 
 

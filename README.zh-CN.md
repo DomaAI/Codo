@@ -22,6 +22,7 @@
   <b>简体中文</b> ·
   <a href="README.ja.md">日本語</a> ·
   <a href="README.es.md">Español</a> ·
+  <a href="README.fr.md">Français</a> ·
   <a href="README.de.md">Deutsch</a> ·
   <a href="README.pl.md">Polski</a>
 </p>

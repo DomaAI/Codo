@@ -54,6 +54,7 @@
   <a href="README.zh-CN.md">简体中文</a> ·
   <a href="README.ja.md">日本語</a> ·
   <a href="README.es.md">Español</a> ·
+  <a href="README.fr.md">Français</a> ·
   <a href="README.de.md">Deutsch</a> ·
   <a href="README.pl.md">Polski</a>
 </p>
@@ -586,11 +587,15 @@ codo host                 # always-on agents and messengers on a server
 codo mcp                  # Codo tools for Claude Code and Codex over MCP
 codo doctor               # diagnose connection, account, PATH
 codo update               # update to the latest version
-codo completion zsh       # Tab completion script for bash, zsh or fish
+codo completion zsh       # Tab completion script for bash, zsh, fish or powershell
 ```
 
 In a session: `/model` `/effort` `/plan` `/undo` `/diff` `/compact` `/resume` `/init` `/skills` `/cost` `/agents` `/rc` `/help`,
 `@path` attaches a file, `!command` runs a command, **Shift+Tab** switches `read`, `ask` and `auto`.
+
+Tab completion also offers real names: `codo model <Tab>` lists your models and agents, `codo skills off <Tab>`
+your skills, read from local settings without the network. In PowerShell add it to your profile with
+`codo completion powershell >> $PROFILE`.
 
 ## Free credits
 
