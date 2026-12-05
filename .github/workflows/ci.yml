@@ -33,6 +33,14 @@ jobs:
           python -m unittest discover -s tests -v
       - name: Installer syntax
         run: bash -n install.sh && /bin/bash -n install.sh
+  manpage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Render the manual
+        run: |
+          MANPAGER=cat man -l ./packaging/man/codo.1 > codo-man.txt
+          grep -q 'AI coding assistant in the terminal' codo-man.txt
   # The real installers, on systems that have no Python at all.
   install-linux:
     runs-on: ubuntu-latest
