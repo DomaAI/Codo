@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Nix: `flake.lock` is committed.** `nix run github:DomaAI/Codo` now uses the same tested nixpkgs revision for everyone instead of resolving `nixos-unstable` on each machine, so builds are reproducible and come from the binary cache (#42).
+
 ## 0.34.0
 
 Four changes in this release came from the community. Thank you @haseemajaz, @nyx60002 and @suirindo.
