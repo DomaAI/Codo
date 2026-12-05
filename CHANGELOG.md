@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.1
+
+- **Agent teams keep their rules on Windows.** When one process was replacing a team's `run.json` at the moment another one read it, Windows refused the read for a split second and Codo took the default team rules instead. A review could then queue a task for merging without asking you, even with "ask before each merge" on. Reads and writes of team files now retry for up to two seconds.
+- **Conversations are always saved on Windows.** If the Codo window or a second terminal was reading the conversation file at the moment it was saved, the save was dropped and a `.tmp` file stayed behind. The save now retries and cleans up after itself.
+- Found by running the full Windows test suite 12 times at once: team tests failed now and then before these fixes and passed every time after them.
+
 ## 0.33.0
 
 - **README in 12 languages.** New: French, Brazilian Portuguese, Korean, Italian, Turkish and Ukrainian, next to English, Simplified Chinese, Japanese, Spanish, German and Polish, with the same language bar in every file (#25). The translations live in [`docs/readme`](docs/readme), with an index for translators.

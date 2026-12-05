@@ -49,7 +49,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.33.0"
+VERSION = "0.33.1"
 APP_NAME = "Codo"
 PROJECT_NOTES = "Codo.md"        # pamięć projektu; DOMAAI.md czytany dla zgodności
 DEFAULT_API_URL = "https://bymadd.pl"
@@ -5852,6 +5852,24 @@ def _write_private(path, data) -> None:
         raise
     with f:
         f.write(data)
+
+
+def _replace_retry(tmp, path) -> None:
+    """os.replace z ponowieniem: na Windows cel otwarty właśnie przez czytającego (okno, drugi terminal)
+    daje chwilowo PermissionError. Po ostatniej próbie plik tymczasowy znika, a błąd idzie dalej."""
+    import time as _time
+    for i in range(40):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if i >= 39:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass  # nosec B110 — sprzątanie po nieudanym zapisie
+                raise
+            _time.sleep(0.05)
 
 
 def _atomic_write(path: Path, data: bytes) -> None:
@@ -14370,7 +14388,7 @@ def _convo_save(messages: list) -> None:
         path = folder / f"{SESSION['convo_id']}.json"
         tmp = path.with_suffix(f".{os.getpid()}.{uuid.uuid4().hex[:6]}.tmp")   # dwa terminale: osobne pliki
         _write_private(tmp, json.dumps(data, ensure_ascii=False))
-        os.replace(tmp, path)
+        _replace_retry(tmp, path)
         old = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[_CONVO_KEEP:]
         for p in old:
             p.unlink()
@@ -20315,17 +20333,30 @@ class TeamStore:
         return _team_lock(self.dir)
 
     def _read(self, name: str, default):
-        try:
-            data = json.loads((self.dir / name).read_text(encoding="utf-8"))
-            return data if isinstance(data, type(default)) else default
-        except (OSError, ValueError):
-            return default
+        """Na Windows plik podmieniany właśnie przez inny proces (os.replace) przez chwilę nie daje się otworzyć.
+        Wtedy ponawiamy: pusta wartość zamiast run.json dawała domyślne zasady zespołu (np. scalenie bez zgody)."""
+        import time
+        p = self.dir / name
+        for i in range(40):
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                return data if isinstance(data, type(default)) else default
+            except FileNotFoundError:
+                return default
+            except ValueError:
+                if i >= 3:
+                    return default
+            except OSError:
+                if i >= 39:
+                    return default
+            time.sleep(0.05)
+        return default
 
     def _write(self, name: str, data) -> None:
         p = self.dir / name
         tmp = p.with_name(f"{p.name}.{os.getpid()}.{threading.get_ident()}.tmp")
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, p)
+        _replace_retry(tmp, p)
 
     def _append(self, name: str, obj: dict) -> None:
         with open(self.dir / name, "a", encoding="utf-8") as f:
