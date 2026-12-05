@@ -590,7 +590,7 @@ codo team run "goal"      # an agent team in separate git copies
 codo work "goal" --bg     # marathon in the background, with budget and time limits
 codo host                 # always-on agents and messengers on a server
 codo mcp                  # Codo tools for Claude Code and Codex over MCP
-codo doctor               # diagnose connection, account, PATH
+codo doctor [--json]      # diagnose connection, account, PATH (--json for scripts and CI)
 codo update               # update to the latest version
 codo completion zsh       # Tab completion script for bash, zsh, fish, powershell or nu
 ```
