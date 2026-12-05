@@ -193,7 +193,7 @@ jobs:
       - name: Build assets
         run: |
           mkdir dist
-          cp codo install.sh install.ps1 dist/
+          cp codo install.sh install.ps1 packaging/man/codo.1 dist/
           cp bins/* dist/
           chmod +x dist/codo-linux-* dist/codo-macos-* || true
           # .deb and .rpm (x64, arm64) from the Linux single files, before SHA256SUMS
