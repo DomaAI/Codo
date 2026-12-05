@@ -30,6 +30,7 @@ for pair in x64:amd64:x86_64 arm64:arm64:aarch64; do
   [ -f "$bin" ] || continue
   stage="$(mktemp -d)"
   cp "$bin" "$stage/codo"
+  gzip -n -c "$here/packaging/man/codo.1" > "$stage/codo.1.gz"
   for p in deb rpm; do
     (cd "$stage" && CODO_VERSION="$ver" CODO_ARCH="$deb" \
       "$NFPM" package --config "$here/packaging/nfpm/nfpm.yaml" --packager "$p" --target "$outabs/")

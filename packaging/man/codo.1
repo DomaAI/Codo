@@ -1,0 +1,186 @@
+.TH CODO 1 "2026-12-05" "Codo" "User Commands"
+.SH NAME
+codo \- one terminal agent for Claude Code, Codex, Gemini CLI, API keys and local models
+.SH SYNOPSIS
+.B codo
+.RI [ options ]
+.RI [ task ]
+.br
+.B codo
+.I command
+.RI [ arguments ]
+.SH DESCRIPTION
+.B codo
+is an AI agent for the terminal and a desktop app.
+It runs the coding agents you already pay for (Claude Code, Codex, Gemini CLI, Cursor CLI,
+GitHub Copilot CLI and other ACP agents), any OpenAI-compatible API and local models
+(Ollama, LM Studio, vLLM) in one conversation.
+When one of them reaches its plan limit, the next one continues the same turn with the
+history, files and plan.
+.PP
+Without a task, Codo opens an interactive session in the current directory.
+With a task in quotes, it does that task and exits.
+.B codo help
+prints the full command list of the installed version.
+.SH WORK
+.TP
+.B codo
+Interactive mode in the current directory.
+.TP
+.BI codo " ""task"""
+One task, then exit.
+.TP
+.BR "codo \-c" ", " "codo resume"
+Continue the last conversation in this directory, or pick one from a list.
+.TP
+.BI "codo \-p " """task"""
+No interface, for scripts: only the answer is printed.
+Standard input is added to the task, for example
+.BR "cat error.log | codo \-p ""explain""" .
+Add
+.B \-\-json
+for a JSON result.
+Without
+.B \-\-yes
+it runs no commands.
+.TP
+.BI "codo work " """goal"""
+Works on its own until the goal is done, for hours or days.
+.B \-\-bg
+runs it in the background,
+.BR "\-\-budget " "and " "\-\-hours"
+set hard limits.
+.BR "codo work status" ", " "log \-f" ", " "stop" " and " "add"
+show, follow, stop and queue work.
+.TP
+.BI "codo team run " """goal"""
+An agent team: a lead splits the work and every member works in its own git copy,
+with cross review.
+.BR "codo team status" ", " "log" ", " "stop" ", " "resume" ", " "apply" " and " "clean"
+manage the runs.
+.TP
+.BI "codo ui " "[directory]"
+The Codo window in the browser: chat, approvals and file changes.
+.B \-\-no\-browser
+starts it without opening a browser,
+.BI \-\-port " n"
+fixes the port.
+.TP
+.B codo serve
+Bridge: manage this directory from the web chat.
+.TP
+.B codo host
+Keeps agents running on a server; they answer on Telegram, Discord, Slack, WhatsApp,
+Signal and e-mail.
+.SH ACCOUNTS AND AGENTS
+.TP
+.B codo login
+Log in through the browser.
+.BI "codo login " provider
+uses your own API key (openai, anthropic, xai, google, mistral, deepseek, groq,
+openrouter, ollama, lmstudio or a /v1 URL);
+.B codo login agent
+uses only the agents installed on this computer.
+.TP
+.B codo agents
+Claude Code, Codex, Gemini CLI and ACP agents found on this computer.
+.B codo agents fallback
+sets which of them take over when a plan runs out.
+.TP
+.B codo accounts
+Connected API accounts; a model of an account is written as
+.IR @account/model .
+.TP
+.B codo status
+Account, directory, model and version.
+.SH SETTINGS
+.TP
+.BI "codo model " [id]
+Choose the model; without an id, list the available ones.
+.TP
+.B codo update
+Update to the latest release.
+.TP
+.BR "codo doctor " [ \-\-json ]
+Check the connection, account, PATH, TLS certificates and tools.
+.B \-\-json
+prints one JSON object for scripts and CI; the exit code is 1 when a check fails.
+.TP
+.BI "codo completion " shell
+Print a Tab completion script for bash, zsh, fish, powershell or nu.
+.TP
+.B codo skills
+Skills of the agent: in the project, global, archived and from GitHub.
+.SH OPTIONS
+.TP
+.BR \-\-yes ", " \-y
+Allow shell commands, installs and tests in advance.
+.TP
+.BI \-\-model " id"
+Model for this run only.
+.TP
+.BI \-\-effort " level"
+Effort: low, medium, high, xhigh or max.
+.TP
+.BI \-\-dir " path"
+Work in a different directory.
+.SH INTERACTIVE MODE
+Slash commands include
+.BR /help ", " /model ", " /effort ", " /plan ", " /undo ", " /diff ", " /compact ", "
+.BR /resume ", " /init ", " /skills ", " /cost ", " /agents " and " /exit .
+.B @path
+attaches a file or directory,
+.B !command
+runs a command right away, and
+.B Shift+Tab
+switches between the read, ask and auto modes.
+.SH ENVIRONMENT
+.TP
+.B CODO_LANG
+Interface language, for example
+.BR en " or " pl .
+.TP
+.B DOMA_CONFIG_DIR
+Settings directory instead of
+.IR ~/.config/doma .
+.TP
+.B CODO_NO_AUTO_UPDATE
+Set to 1 to turn off the daily background update.
+.TP
+.B NO_COLOR
+Turn off colours.
+.B FORCE_COLOR
+keeps them on when the output is not a terminal.
+.PP
+The README lists every variable.
+.SH FILES
+.TP
+.I ~/.config/doma/
+Settings, accounts, saved conversations and custom commands
+.RI ( commands/NAME.md ).
+.TP
+.I Codo.md
+Project memory in the working directory; the agent reads it at startup.
+.TP
+.I .codo/commands/NAME.md
+Custom slash commands of the project.
+.TP
+.I .doma/backups/
+A backup of every file change;
+.B /undo
+restores the last one.
+.SH EXIT STATUS
+0 on success, non-zero when the task or a check failed.
+.SH EXAMPLES
+.nf
+codo
+codo "add tests for the parser"
+git diff | codo \-p "write a commit message"
+codo work "migrate the API to v2" \-\-bg \-\-hours 6
+codo team run "add dark mode" \-\-szablon produkt
+codo doctor \-\-json
+.fi
+.SH SEE ALSO
+.UR https://github.com/DomaAI/Codo
+Codo on GitHub
+.UE
