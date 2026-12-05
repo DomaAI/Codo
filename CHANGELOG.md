@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Terminal manual.** Linux .deb and .rpm packages install the `codo(1)` manual. Homebrew installs it for releases that ship the manual asset.
+- **`man codo`.** The .deb and .rpm packages install the `codo(1)` manual page, and Homebrew installs it from the release (`codo.1` is a release asset, listed in `SHA256SUMS`). It covers the commands, options, interactive mode, environment variables and files. CI renders it on every push. Thanks @suirindo (#40, #50).
 
 ## 0.33.1
 
