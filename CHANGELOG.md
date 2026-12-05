@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.34.0
+
+Four changes in this release came from the community. Thank you @haseemajaz, @nyx60002 and @suirindo.
 
 - **codo doctor --json** for scripts and CI: one JSON object with every check (a stable `id` such as `connection`, `account` or `path`, plus `name`, `ok`, `detail` and the `fix` command when there is one) and the same exit code as before. Thanks @haseemajaz (#38, #47).
 - **Tab completion in Nushell.** `codo completion nu` prints `extern` definitions for `codo`, `domaai` and `doma` with the commands and subcommands, and asks `codo __complete` for model, skill and agent names, like the other shells. Save it to your autoload folder: `codo completion nu | save -f ($nu.data-dir | path join "vendor/autoload/codo.nu")`. Thanks @nyx60002 (#39, #48).
+- **README in Brazilian Portuguese reads more natural**, reviewed by a native speaker. Thanks @nyx60002 (#37, #49).
 - **`man codo`.** The .deb and .rpm packages install the `codo(1)` manual page, and Homebrew installs it from the release (`codo.1` is a release asset, listed in `SHA256SUMS`). It covers the commands, options, interactive mode, environment variables and files. CI renders it on every push. Thanks @suirindo (#40, #50).
 
 ## 0.33.1
