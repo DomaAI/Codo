@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Terminal manual.** Linux .deb and .rpm packages install the `codo(1)` manual. Homebrew installs it for releases that ship the manual asset.
+
 ## 0.33.1
 
 - **Agent teams keep their rules on Windows.** When one process was replacing a team's `run.json` at the moment another one read it, Windows refused the read for a split second and Codo took the default team rules instead. A review could then queue a task for merging without asking you, even with "ask before each merge" on. Reads and writes of team files now retry for up to two seconds.

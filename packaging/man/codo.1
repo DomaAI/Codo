@@ -1,0 +1,72 @@
+.TH CODO 1 "2026-12-05" "Codo" "User Commands"
+.SH NAME
+codo \- AI coding assistant in the terminal
+.SH SYNOPSIS
+.B codo
+.RI [ options ]
+.RI [ task ]
+.br
+.B codo
+.I command
+.RI [ arguments ]
+.SH DESCRIPTION
+Without a task, Codo opens an interactive session in the current directory.
+Pass a task to run it once.
+Use
+.B codo help
+for the full, version-specific command and option list.
+.SH COMMANDS
+.TP
+.B help
+Print the command reference.
+.TP
+.B version
+Print the installed version.
+.TP
+.B resume
+Select an earlier conversation for the current directory.
+Use
+.B \-c
+to continue the latest one.
+.TP
+.B status
+Show the account, working directory, model, and version.
+.TP
+.B doctor
+Show diagnostic information about the local installation and connection.
+.TP
+.B login
+Set up a provider or select a locally installed coding assistant.
+.TP
+.BI "completion " shell
+Print a completion script for Bash, Zsh, fish, or PowerShell.
+.TP
+.BI "ui " "[directory]"
+Open the local browser interface. Use
+.B \-\-no-browser
+to start without opening a browser.
+.SH OPTIONS
+.TP
+.BI "\-\-dir " path
+Work in a different directory.
+.TP
+.BI "\-\-model " id
+Use the given model for this run.
+.TP
+.BI "\-\-effort " level
+Choose the effort level for this run.
+.TP
+.BI "\-p " task
+Print the result without the interactive interface.
+.B \-\-json
+can be used with this mode for scripts.
+.SH EXAMPLES
+.nf
+codo help
+codo version
+codo \-p "Summarize the README"
+.fi
+.SH SEE ALSO
+.UR https://domaai.pl/en/codo
+Codo documentation
+.UE

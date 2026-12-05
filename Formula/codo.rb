@@ -27,8 +27,11 @@ class Codo < Formula
     end
   end
 
+  # release-manpage: populated when a release ships codo.1
+
   def install
     bin.install Dir["codo-*"].first => "codo"
+    resource("manpage").stage { man1.install "codo.1" } if resources.any? { |r| r.name == "manpage" }
   end
 
   test do

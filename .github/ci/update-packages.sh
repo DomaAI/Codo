@@ -10,6 +10,26 @@ for n in codo-macos-arm64 codo-macos-x64 codo-linux-arm64 codo-linux-x64; do
   s="$(sha "$n")"; [ -n "$s" ] || { echo "no sum for $n"; exit 1; }
   awk -v n="$n" -v s="$s" '{ if (hit && $1 == "sha256") { sub(/"[0-9a-f]+"/, "\"" s "\""); hit=0 } if (index($0, "/" n "\"")) hit=1; print }' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 done
+# Old releases do not have the asset. Keep those formulae installable.
+man_sha="$(sha codo.1)"
+python3 - "$f" "$ver" "$man_sha" <<'PYMAN'
+import re, sys
+from pathlib import Path
+p, version, digest = sys.argv[1:]
+path = Path(p)
+start = "  # release-manpage: populated when a release ships codo.1"
+marker = re.escape(start) + r'(?:\n  resource "manpage" do\n.*?\n  end)?'
+resource = (
+    '\n  resource "manpage" do\n'
+    f'    url "https://github.com/DomaAI/Codo/releases/download/v{version}/codo.1"\n'
+    f'    sha256 "{digest}"\n'
+    '  end'
+) if digest else ""
+text, count = re.subn(marker, lambda _: start + resource, path.read_text(), flags=re.S)
+if count != 1:
+    raise SystemExit("Homebrew manpage marker missing or duplicated")
+path.write_text(text)
+PYMAN
 b=bucket/codo.json
 w="$(sha codo-windows-x64.exe)"; [ -n "$w" ] || { echo "no sum for windows"; exit 1; }
 python3 - "$b" "$ver" "$w" <<'PY'
