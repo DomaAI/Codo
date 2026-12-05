@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **codo doctor --json** for scripts and CI: one JSON object with every check (a stable `id` such as `connection`, `account` or `path`, plus `name`, `ok`, `detail` and the `fix` command when there is one) and the same exit code as before. Thanks @haseemajaz (#38, #47).
+
 ## 0.33.1
 
 - **Agent teams keep their rules on Windows.** When one process was replacing a team's `run.json` at the moment another one read it, Windows refused the read for a split second and Codo took the default team rules instead. A review could then queue a task for merging without asking you, even with "ask before each merge" on. Reads and writes of team files now retry for up to two seconds.
