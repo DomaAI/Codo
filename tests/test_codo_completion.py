@@ -23,7 +23,7 @@ spec = importlib.util.spec_from_loader(loader.name, loader)
 cli = importlib.util.module_from_spec(spec)
 loader.exec_module(cli)
 
-SHELLS = ("bash", "zsh", "fish", "powershell")
+SHELLS = ("bash", "zsh", "fish", "powershell", "nu")
 CODO_FILE = Path(loader.path)
 
 
@@ -80,7 +80,20 @@ class CompletionScripts(unittest.TestCase):
             code, out, err = run_main(*argv)
             self.assertEqual(code, 2)
             self.assertEqual(out, "")
-            self.assertIn("bash|zsh|fish|powershell", err)
+            self.assertIn("bash|zsh|fish|powershell|nu", err)
+
+    def test_nu_script_defines_externs_and_dynamic_completers(self):
+        script = cli.completion_script("nu")
+
+        self.assertIn('extern "codo"', script)
+        for kind in ("model", "skills", "agents"):
+            self.assertIn(f"__complete {kind}", script)
+        for command, subs in cli._COMPLETION_SUBS.items():
+            self.assertIn(f'extern "codo {command}"', script)
+            for sub in subs:
+                self.assertIn(f'"{sub}"', script)
+        for kind in cli._COMPLETION_DYNAMIC.values():
+            self.assertIn(kind, script)
 
     def test_every_dynamic_position_is_a_real_subcommand(self):
         for key, kind in cli._COMPLETION_DYNAMIC.items():
@@ -177,7 +190,7 @@ class RealShells(unittest.TestCase):
             'COMP_WORDS=(doma completion ""); COMP_CWORD=2; _codo; echo "3:${COMPREPLY[*]}"\n')
         res = subprocess.run(["bash", "--norc", "--noprofile"], input=probe, text=True, capture_output=True)
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(res.stdout.splitlines(), ["1:work", "2:status stop", "3:bash zsh fish powershell"])
+        self.assertEqual(res.stdout.splitlines(), ["1:work", "2:status stop", "3:bash zsh fish powershell nu"])
 
     def test_bash_asks_codo_for_models_and_skills(self):
         if not shutil.which("bash"):
