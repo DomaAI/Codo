@@ -756,6 +756,12 @@ up every change (`/undo`) and shows every diff in the Changes panel. See [Securi
   and read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 - News: [@aibymadd on X](https://x.com/aibymadd)
 
+Thanks to everyone who has contributed:
+
+<a href="https://github.com/DomaAI/Codo/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=DomaAI/Codo" alt="Contributors to DomaAI/Codo">
+</a>
+
 <a href="https://star-history.com/#DomaAI/Codo&Date">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=DomaAI/Codo&type=Date&theme=dark">
