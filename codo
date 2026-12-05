@@ -14198,20 +14198,26 @@ def _ca_source() -> str:
     return _L("pęk kluczy macOS") if IS_MAC else ""
 
 
-def doctor() -> int:
+def doctor(json_output: bool = False) -> int:
     import platform
     import shutil
     import time as _time
     ok_all = True
+    checks: list[dict] = []
 
     def row(ok: bool | None, label: str, detail: str = "") -> None:
         nonlocal ok_all
-        icon = green("✓") if ok else (yellow("!") if ok is None else red("✗"))
         if ok is False:
             ok_all = False
+        fix = detail if detail.startswith(("codo ", "export ", "winget ", "brew ", "sudo ", "apt ", "zalecane: ")) else None
+        checks.append({"name": label, "ok": ok, "detail": detail, "fix": fix})
+        if json_output:
+            return
+        icon = green("✓") if ok else (yellow("!") if ok is None else red("✗"))
         print(f"  {icon} {label}" + (dim(f"  {detail}") if detail else ""))
 
-    print(bold(_Lf('{0} {1} · diagnoza\n', APP_NAME, VERSION)))
+    if not json_output:
+        print(bold(_Lf('{0} {1} · diagnoza\n', APP_NAME, VERSION)))
     py_ok = sys.version_info >= (3, 9)
     row(py_ok, f"Python {platform.python_version()}", sys.executable if py_ok else _L("wymagany 3.9+"))
     row(True, f"System {platform.system()} {platform.release()}")
@@ -14273,8 +14279,11 @@ def doctor() -> int:
     tools = [t for t in ("node", "npm", "ruff") if shutil.which(t)]
     if tools:
         row(True, _L("Narzędzia"), ", ".join(tools))
-    print()
-    print(green(_L("Wszystko działa.")) if ok_all else yellow(_L("Są problemy — szczegóły wyżej.")))
+    if json_output:
+        print(json.dumps({"ok": ok_all, "version": VERSION, "checks": checks}, ensure_ascii=False))
+    else:
+        print()
+        print(green(_L("Wszystko działa.")) if ok_all else yellow(_L("Są problemy — szczegóły wyżej.")))
     return 0 if ok_all else 1
 
 
@@ -32599,7 +32608,7 @@ def main() -> int:
             return 0
         return self_update(force="--force" in args)
     if args[:1] == ["doctor"]:
-        return doctor()
+        return doctor(json_output=as_json)
     if args[:1] == ["work"] and args[1:2] in (["status"], ["stop"], ["log"], ["add"], ["kolejka"]):
         sub = args[1]
         if sub == "status":
