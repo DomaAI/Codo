@@ -592,7 +592,7 @@ codo host                 # always-on agents and messengers on a server
 codo mcp                  # Codo tools for Claude Code and Codex over MCP
 codo doctor               # diagnose connection, account, PATH
 codo update               # update to the latest version
-codo completion zsh       # Tab completion script for bash, zsh, fish or powershell
+codo completion zsh       # Tab completion script for bash, zsh, fish, powershell or nu
 ```
 
 In a session: `/model` `/effort` `/plan` `/undo` `/diff` `/compact` `/resume` `/init` `/skills` `/cost` `/agents` `/rc` `/help`,
@@ -600,7 +600,8 @@ In a session: `/model` `/effort` `/plan` `/undo` `/diff` `/compact` `/resume` `/
 
 Tab completion also offers real names: `codo model <Tab>` lists your models and agents, `codo skills off <Tab>`
 your skills, read from local settings without the network. In PowerShell add it to your profile with
-`codo completion powershell >> $PROFILE`.
+`codo completion powershell >> $PROFILE`, in Nushell with
+`codo completion nu | save -f ($nu.data-dir | path join "vendor/autoload/codo.nu")`.
 
 ## Free credits
 

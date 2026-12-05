@@ -162,6 +162,30 @@ class RealPowerShell(unittest.TestCase):
                          ["1:company completion", "2:powershell", "3:status stop", "4:vendor-model-a"], res.stderr)
 
 
+@unittest.skipUnless(shutil.which("nu"), "nu not installed")
+class RealNushell(unittest.TestCase):
+    """Prawdziwy Nushell: skrypt się wczytuje, a --ide-complete podaje to, co pokazałby Tab."""
+
+    def complete(self, tmp: Path, script: str, line: str) -> list:
+        f = tmp / "q.nu"
+        f.write_text(script + line, encoding="utf-8")
+        res = subprocess.run(["nu", "-n", "--ide-complete", str(len((script + line).encode("utf-8"))), str(f)],
+                             text=True, capture_output=True, env=shell_env(tmp), timeout=120)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        items = json.loads(res.stdout).get("completions") or []
+        return sorted(i.get("label") if isinstance(i, dict) else i for i in items)
+
+    def test_script_loads_and_completes(self):
+        tmp = Path(tempfile.mkdtemp(prefix="codo-nu-"))
+        fake_codo(tmp)
+        write_models_cache(["vendor-model-a"])
+        script = cli.completion_script("nu")
+        self.assertIn("model", self.complete(tmp, script, "codo mod"))
+        self.assertEqual(self.complete(tmp, script, "codo completion "), ["bash", "fish", "nu", "powershell", "zsh"])
+        self.assertEqual(self.complete(tmp, script, "codo work "), ["add", "log", "status", "stop"])
+        self.assertIn("vendor-model-a", self.complete(tmp, script, "codo model "))
+
+
 # Na Windows „bash” to zwykle launcher WSL (bez dystrybucji kończy się kodem 1), więc prawdziwe powłoki
 # sprawdzamy tylko na Linuksie i macOS.
 @unittest.skipIf(sys.platform == "win32", "POSIX shells only")

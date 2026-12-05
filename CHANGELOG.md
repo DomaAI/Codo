@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Tab completion in Nushell.** `codo completion nu` prints `extern` definitions for `codo`, `domaai` and `doma` with the commands and subcommands, and asks `codo __complete` for model, skill and agent names, like the other shells. Save it to your autoload folder: `codo completion nu | save -f ($nu.data-dir | path join "vendor/autoload/codo.nu")`. Thanks @nyx60002 (#39, #48).
+
 ## 0.33.1
 
 - **Agent teams keep their rules on Windows.** When one process was replacing a team's `run.json` at the moment another one read it, Windows refused the read for a split second and Codo took the default team rules instead. A review could then queue a task for merging without asking you, even with "ask before each merge" on. Reads and writes of team files now retry for up to two seconds.
