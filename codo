@@ -13439,7 +13439,7 @@ _COMPLETION_SUBS = {
     "agents": ("on", "off", "fallback", "acp"),
     "skill": ("use", "clear", "add", "remove"),
     "skills": ("on", "off", "remove", "restore", "delete"),
-    "completion": ("bash", "zsh", "fish", "powershell"),
+    "completion": ("bash", "zsh", "fish", "powershell", "nu"),
 }
 _COMPLETION_NAMES = ("codo", "domaai", "doma")
 # Pozycje, dla których skrypt pyta `codo __complete RODZAJ` o prawdziwe wartości (issue #24):
@@ -13610,13 +13610,56 @@ def completion_script(shell: str) -> str | None:
                 "        }\n"
                 "    }\n"
                 "}\n")
+    if shell == "nu":
+        def nq(value: str) -> str:
+            return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+        dyn2 = {k[0]: v for k, v in _COMPLETION_DYNAMIC.items() if len(k) == 1}
+        dyn3 = {k[0]: v for k, v in _COMPLETION_DYNAMIC.items() if len(k) == 2}
+        lines = [
+            "# Nushell completion for codo",
+            "# Install: codo completion nu | save -f ($nu.data-dir | path join 'autoload/codo.nu')",
+            'def "nu-complete codo commands" [] {',
+            "    [" + " ".join(nq(c) for c, _ in _COMPLETION_CMDS) + "]",
+            "}",
+        ]
+        for kind in ("model", "skills", "agents"):
+            lines += [
+                f'def "nu-complete codo {kind}" [] {{',
+                f"    ^codo __complete {kind} | lines | each {{ |x| {{ value: $x }} }}",
+                "}",
+            ]
+        for command, subs in _COMPLETION_SUBS.items():
+            lines += [
+                f'def "nu-complete codo subs {command}" [] {{',
+                "    [" + " ".join(nq(s) for s in subs) + "]",
+                "}",
+            ]
+        for alias in _COMPLETION_NAMES:
+            lines += [
+                f'extern "{alias}" [',
+                '    command: string@"nu-complete codo commands"',
+                "    ...rest: string",
+                "]",
+            ]
+        for command in dict.fromkeys([*_COMPLETION_SUBS, *dyn2, *dyn3]):
+            args = []
+            if command in _COMPLETION_SUBS:
+                args.append(f'    subcommand: string@"nu-complete codo subs {command}"')
+            elif command in dyn2:
+                args.append(f'    value: string@"nu-complete codo {dyn2[command]}"')
+            if command in dyn3:
+                args.append(f'    value: string@"nu-complete codo {dyn3[command]}"')
+            args.append("    ...rest: string")
+            lines += [f'extern "codo {command}" [', *args, "]"]
+        return "\n".join(lines) + "\n"
     return None
 
 
 def cmd_completion(args: list[str]) -> int:
     script = completion_script(args[0] if args else "")
     if script is None:
-        print(_L("Użycie: codo completion bash|zsh|fish|powershell"), file=sys.stderr)
+        print(_L("Użycie: codo completion bash|zsh|fish|powershell|nu"), file=sys.stderr)
         return 2
     sys.stdout.write(script)
     return 0
@@ -55943,7 +55986,7 @@ _EN.update({
     "Konfiguracja": "Config",
 })
 _EN.update({
-    "Użycie: codo completion bash|zsh|fish|powershell": "Usage: codo completion bash|zsh|fish|powershell",
+    "Użycie: codo completion bash|zsh|fish|powershell|nu": "Usage: codo completion bash|zsh|fish|powershell|nu",
 })
 
 
