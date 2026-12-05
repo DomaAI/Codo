@@ -12,7 +12,11 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      # The package update below pushes to main, which requires green CI. A deploy key of this repository
+      # (secret PACKAGES_DEPLOY_KEY) is the only actor allowed to bypass that rule; GITHUB_TOKEN cannot.
       - uses: actions/checkout@v7
+        with:
+          ssh-key: ${{ secrets.PACKAGES_DEPLOY_KEY }}
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -23,7 +27,7 @@ jobs:
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$d"
           done
           gh release list --limit 5
-      - name: Update Homebrew formula, Scoop manifest and AUR PKGBUILD on main
+      - name: Update Homebrew formula, Scoop manifest, AUR PKGBUILD and Chocolatey package on main
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -35,7 +39,7 @@ jobs:
           bash .github/ci/update-packages.sh "${tag#v}" "$RUNNER_TEMP/SHA256SUMS"
           if git diff --quiet; then echo "packages already at $tag"; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898729+github-actions[bot]@users.noreply.github.com" \
-            commit -am "Packages: Homebrew, Scoop and AUR to $tag"
+            commit -am "Packages: Homebrew, Scoop, AUR and Chocolatey to $tag"
           git push origin HEAD:main
   # Container image ghcr.io/domaai/codo:<version> and :latest from the published tag.
   # A job here and not `on: release`, because a release published with GITHUB_TOKEN starts no other workflow.

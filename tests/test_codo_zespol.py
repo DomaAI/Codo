@@ -182,6 +182,45 @@ class TablicaTests(unittest.TestCase):
         _m, err = self.st.task_create("lead", [{"title": f"t{i}"} for i in range(40)])
         self.assertIn("limit", err)
 
+    def test_odczyt_przy_chwilowej_blokadzie_pliku(self):
+        # Windows: run.json podmieniany przez inny proces chwilę nie daje się otworzyć; zasady zespołu nie mogą
+        # wtedy spaść do domyślnych (approve_merge=each → scalenie bez zgody człowieka)
+        run = self.st.load_run()
+        run["policy"] = {**(run.get("policy") or {}), "approve_merge": "each"}
+        self.st.save_run(run)
+        real, calls = Path.read_text, []
+
+        def flaky(path, *a, **k):
+            if path.name == "run.json" and len(calls) < 3:
+                calls.append(1)
+                raise PermissionError(13, "The process cannot access the file")
+            return real(path, *a, **k)
+        with unittest.mock.patch.object(Path, "read_text", flaky):
+            self.assertEqual(self.st.load_run()["policy"]["approve_merge"], "each")
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(self.st._read("nie-ma.json", {"x": 1}), {"x": 1})
+        real_replace, tries = os.replace, []
+
+        def busy(src, dst):
+            if len(tries) < 2:
+                tries.append(1)
+                raise PermissionError(13, "Access is denied")
+            return real_replace(src, dst)
+        with unittest.mock.patch.object(os, "replace", busy):
+            self.st._write("proba.json", {"ok": True})
+        self.assertEqual(self.st._read("proba.json", {}), {"ok": True})
+        self.assertEqual([p.name for p in self.dir.glob("proba.json.*.tmp")], [])
+        # zapis rozmowy: ta sama podmiana z ponowieniem, inaczej rozmowa po cichu się nie zapisuje
+        cfg = self.root / "cfg-rozmowy"
+        tries.clear()
+        with unittest.mock.patch.object(cli, "CONVO_DIR", cfg), unittest.mock.patch.dict(cli.SESSION, {"convo_id": "r1"}), \
+                unittest.mock.patch.object(os, "replace", busy):
+            cli._convo_save([{"role": "user", "content": "zapisz mnie"}])
+        self.assertEqual(len(tries), 2)
+        saved = [json.loads(p.read_text(encoding="utf-8")) for p in cfg.rglob("r1.json")]
+        self.assertEqual([d["messages"][0]["content"] for d in saved], ["zapisz mnie"])
+        self.assertEqual(list(cfg.rglob("*.tmp")), [])
+
     def test_claim_przypisanie_zaleznosci_i_wynik(self):
         self.st.task_create("lead", [{"title": "A1", "assignee": "a"}, {"title": "B1", "assignee": "b", "depends_on": ["#1"]},
                                      {"title": "Wolne", "kind": "build"}])
@@ -1193,6 +1232,18 @@ def model_env(root: Path) -> dict:
     return srv, env
 
 
+def czytaj(p: Path) -> str:
+    """Odczyt pliku, który Codo właśnie podmienia (os.replace): na Windows chwilę daje PermissionError."""
+    for i in range(40):
+        try:
+            return p.read_text(encoding="utf-8")
+        except PermissionError:
+            if i == 39:
+                raise
+            time.sleep(0.05)
+    return ""
+
+
 def kill_run(run_dir: Path):
     """Sprzątanie po teście: nadzorca i członkowie nie mogą zostać w tle."""
     try:
@@ -1412,8 +1463,8 @@ class AppEtap2Tests(_AppBase):
         cfg = Path(self.env["DOMA_CONFIG_DIR"])
         saved = ""
         for _ in range(160):   # wynik zespołu dopisuje się do rozmowy chwilę po team_done (Windows: wolniej)
-            saved = "".join(p.read_text(encoding="utf-8") for p in (cfg / "rozmowy").rglob("*.json")
-                            if json.loads(p.read_text(encoding="utf-8")).get("cwd") == str(self.proj))
+            saved = "".join(czytaj(p) for p in (cfg / "rozmowy").rglob("*.json")
+                            if json.loads(czytaj(p)).get("cwd") == str(self.proj))
             if "Zespół zakończył pracę" in saved:
                 break
             time.sleep(0.25)
@@ -1534,7 +1585,7 @@ class KontraktTests(_AppBase):
         for _ in range(40):
             saved = ""
             for p in (cfg / "rozmowy").rglob("*.json"):
-                d = json.loads(p.read_text(encoding="utf-8"))
+                d = json.loads(czytaj(p))
                 if d.get("cwd") == str(self.proj):    # rozmowa okna, nie członków
                     saved += json.dumps([(m["role"], m["content"]) for m in d["messages"]], ensure_ascii=False)
             if "Zespół dodał pliki a.txt i b.txt." in saved:

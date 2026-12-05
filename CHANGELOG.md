@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-- **codo doctor --json.** One JSON object with the same checks (name, ok, detail, fix) and the same exit code, for scripts and CI (#38).
+- **codo doctor --json** for scripts and CI: one JSON object with every check (a stable `id` such as `connection`, `account` or `path`, plus `name`, `ok`, `detail` and the `fix` command when there is one) and the same exit code as before. Thanks @haseemajaz (#38, #47).
+
+## 0.33.1
+
+- **Agent teams keep their rules on Windows.** When one process was replacing a team's `run.json` at the moment another one read it, Windows refused the read for a split second and Codo took the default team rules instead. A review could then queue a task for merging without asking you, even with "ask before each merge" on. Reads and writes of team files now retry for up to two seconds.
+- **Conversations are always saved on Windows.** If the Codo window or a second terminal was reading the conversation file at the moment it was saved, the save was dropped and a `.tmp` file stayed behind. The save now retries and cleans up after itself.
+- Found by running the full Windows test suite 12 times at once: team tests failed now and then before these fixes and passed every time after them.
 
 ## 0.33.0
 

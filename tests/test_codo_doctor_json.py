@@ -37,13 +37,16 @@ class DoctorJson(unittest.TestCase):
         self.assertIs(payload["ok"], code == 0)
         self.assertTrue(payload["checks"])
         for check in payload["checks"]:
-            self.assertEqual(set(check), {"name", "ok", "detail", "fix"})
+            self.assertEqual(set(check), {"id", "name", "ok", "detail", "fix"})
+            self.assertRegex(check["id"], r"^[a-z][a-z0-9-]*$", check)   # stały identyfikator dla skryptów
             self.assertIn(check["ok"], (True, False, None))
         # Dead API + no login in the temp config: failures carry fix commands.
         self.assertEqual(code, 1)
         self.assertFalse(payload["ok"])
-        fixes = [c["fix"] for c in payload["checks"] if c["fix"]]
-        self.assertIn("codo login", fixes)
+        by_id = {c["id"]: c for c in payload["checks"]}
+        self.assertEqual((by_id["account"]["ok"], by_id["account"]["fix"]), (False, "codo login"))
+        self.assertFalse(by_id["connection"]["ok"])
+        self.assertIn("python", by_id)
 
     def test_plain_doctor_stays_text_with_same_exit_code(self):
         code, out, _ = run_main("doctor")

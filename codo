@@ -49,7 +49,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.33.0"
+VERSION = "0.33.1"
 APP_NAME = "Codo"
 PROJECT_NOTES = "Codo.md"        # pamięć projektu; DOMAAI.md czytany dla zgodności
 DEFAULT_API_URL = "https://bymadd.pl"
@@ -5852,6 +5852,24 @@ def _write_private(path, data) -> None:
         raise
     with f:
         f.write(data)
+
+
+def _replace_retry(tmp, path) -> None:
+    """os.replace z ponowieniem: na Windows cel otwarty właśnie przez czytającego (okno, drugi terminal)
+    daje chwilowo PermissionError. Po ostatniej próbie plik tymczasowy znika, a błąd idzie dalej."""
+    import time as _time
+    for i in range(40):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if i >= 39:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass  # nosec B110 — sprzątanie po nieudanym zapisie
+                raise
+            _time.sleep(0.05)
 
 
 def _atomic_write(path: Path, data: bytes) -> None:
@@ -14205,12 +14223,12 @@ def doctor(json_output: bool = False) -> int:
     ok_all = True
     checks: list[dict] = []
 
-    def row(ok: bool | None, label: str, detail: str = "") -> None:
+    def row(ok: bool | None, label: str, detail: str = "", cid: str = "", fix: str = "") -> None:
+        # cid: stały identyfikator dla skryptów (label bywa przetłumaczony i ma w sobie wersje, ścieżki)
         nonlocal ok_all
         if ok is False:
             ok_all = False
-        fix = detail if detail.startswith(("codo ", "export ", "winget ", "brew ", "sudo ", "apt ", "zalecane: ")) else None
-        checks.append({"name": label, "ok": ok, "detail": detail, "fix": fix})
+        checks.append({"id": cid, "name": label, "ok": ok, "detail": detail, "fix": fix or None})
         if json_output:
             return
         icon = green("✓") if ok else (yellow("!") if ok is None else red("✗"))
@@ -14219,66 +14237,68 @@ def doctor(json_output: bool = False) -> int:
     if not json_output:
         print(bold(_Lf('{0} {1} · diagnoza\n', APP_NAME, VERSION)))
     py_ok = sys.version_info >= (3, 9)
-    row(py_ok, f"Python {platform.python_version()}", sys.executable if py_ok else _L("wymagany 3.9+"))
-    row(True, f"System {platform.system()} {platform.release()}")
+    row(py_ok, f"Python {platform.python_version()}", sys.executable if py_ok else _L("wymagany 3.9+"), "python")
+    row(True, f"System {platform.system()} {platform.release()}", cid="system")
     t0 = _time.time()
     try:
         info = _http("GET", "/cli/info", timeout=8, retries=0)
         ms = int((_time.time() - t0) * 1000)
-        row(True, _Lf('Połączenie z {0}', API_URL), f"{ms} ms")
+        row(True, _Lf('Połączenie z {0}', API_URL), f"{ms} ms", "connection")
         srv = info.get("version") or "?"
         if _ver_tuple(srv) > _ver_tuple(VERSION):
-            row(None, _Lf('Wersja {0}, na serwerze {1}', VERSION, srv), "codo update")
+            row(None, _Lf('Wersja {0}, na serwerze {1}', VERSION, srv), "codo update", "version", "codo update")
         else:
-            row(True, _Lf('Wersja aktualna ({0})', VERSION))
+            row(True, _Lf('Wersja aktualna ({0})', VERSION), cid="version")
     except Exception as e:  # noqa: BLE001
         row(False, _Lf('Połączenie z {0}', API_URL),
-            describe_error(e).replace(" Sprawdź internet albo uruchom: codo doctor", " Sprawdź internet."))
+            describe_error(e).replace(" Sprawdź internet albo uruchom: codo doctor", " Sprawdź internet."), "connection")
     dev = load_device()
     if dev:
         try:
             device_access_token(force=True)
-            row(True, _L("Konto: urządzenie sparowane"), dev.get("name") or "")
+            row(True, _L("Konto: urządzenie sparowane"), dev.get("name") or "", "account")
         except SystemExit:
-            row(False, _L("Konto: urządzenie odparowane"), "codo login")
+            row(False, _L("Konto: urządzenie odparowane"), "codo login", "account", "codo login")
         except Exception as e:  # noqa: BLE001
-            row(False, _L("Konto: nie udało się potwierdzić urządzenia"), describe_error(e))
+            row(False, _L("Konto: nie udało się potwierdzić urządzenia"), describe_error(e), "account")
     elif load_creds():
-        row(None, _L("Konto: stare logowanie hasłem"), "zalecane: codo logout && codo login")
+        row(None, _L("Konto: stare logowanie hasłem"), "zalecane: codo logout && codo login", "account",
+            "codo logout && codo login")
     else:
-        row(False, _L("Konto: niezalogowane"), "codo login")
+        row(False, _L("Konto: niezalogowane"), "codo login", "account", "codo login")
     m = load_settings().get("model")
-    row(True, "Model", m or _L("domyślny serwera"))
+    row(True, "Model", m or _L("domyślny serwera"), "model")
     bin_dir = str(Path(_self_path()).parent)
     on_path = any(Path(p).resolve() == Path(bin_dir).resolve()
                   for p in os.environ.get("PATH", "").split(os.pathsep) if p)
     row(on_path or None, _L("Komenda codo w PATH") if on_path else _Lf('{0} poza PATH', bin_dir),
-        "" if on_path else f'export PATH="{bin_dir}:$PATH"')
+        "" if on_path else f'export PATH="{bin_dir}:$PATH"', "path", "" if on_path else f'export PATH="{bin_dir}:$PATH"')
     try:
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         probe = CONFIG_DIR / ".zapis"
         probe.write_text("ok")
         probe.unlink()
-        row(True, _L("Konfiguracja"), str(CONFIG_DIR))
+        row(True, _L("Konfiguracja"), str(CONFIG_DIR), "config")
     except OSError as e:
-        row(False, _L("Konfiguracja nie do zapisu"), f"{CONFIG_DIR}: {e}")
+        row(False, _L("Konfiguracja nie do zapisu"), f"{CONFIG_DIR}: {e}", "config")
     links = _links_load()
     for folder, meta in links.items():
         exists = Path(folder).is_dir()
         row(exists, _Lf('Stałe połączenie: {0}', folder),
-            f"autostart {meta.get('autostart')}" if exists else _L("folder nie istnieje, codo unlink"))
+            f"autostart {meta.get('autostart')}" if exists else _L("folder nie istnieje, codo unlink"), "link",
+            "" if exists else "codo unlink")
     ca = _ca_source()
     row(bool(ca), _L("Certyfikaty TLS") if ca else _L("Brak certyfikatów TLS"),
-        ca or _install_hint("ca-certificates"))
+        ca or _install_hint("ca-certificates"), "tls", "" if ca else _install_hint("ca-certificates"))
     for tool, pkg, why in (("git", "git", _L("zmiany w repozytorium, /diff")),
                            ("rg", "ripgrep", _L("szybkie szukanie w kodzie"))):
         if _tool_path(tool):
-            row(True, pkg)
+            row(True, pkg, cid=pkg)
         else:
-            row(None, _Lf('Brak {0} (zalecane: {1})', pkg, why), _install_hint(pkg))
+            row(None, _Lf('Brak {0} (zalecane: {1})', pkg, why), _install_hint(pkg), pkg, _install_hint(pkg))
     tools = [t for t in ("node", "npm", "ruff") if shutil.which(t)]
     if tools:
-        row(True, _L("Narzędzia"), ", ".join(tools))
+        row(True, _L("Narzędzia"), ", ".join(tools), "tools")
     if json_output:
         print(json.dumps({"ok": ok_all, "version": VERSION, "checks": checks}, ensure_ascii=False))
     else:
@@ -14379,7 +14399,7 @@ def _convo_save(messages: list) -> None:
         path = folder / f"{SESSION['convo_id']}.json"
         tmp = path.with_suffix(f".{os.getpid()}.{uuid.uuid4().hex[:6]}.tmp")   # dwa terminale: osobne pliki
         _write_private(tmp, json.dumps(data, ensure_ascii=False))
-        os.replace(tmp, path)
+        _replace_retry(tmp, path)
         old = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[_CONVO_KEEP:]
         for p in old:
             p.unlink()
@@ -20324,17 +20344,30 @@ class TeamStore:
         return _team_lock(self.dir)
 
     def _read(self, name: str, default):
-        try:
-            data = json.loads((self.dir / name).read_text(encoding="utf-8"))
-            return data if isinstance(data, type(default)) else default
-        except (OSError, ValueError):
-            return default
+        """Na Windows plik podmieniany właśnie przez inny proces (os.replace) przez chwilę nie daje się otworzyć.
+        Wtedy ponawiamy: pusta wartość zamiast run.json dawała domyślne zasady zespołu (np. scalenie bez zgody)."""
+        import time
+        p = self.dir / name
+        for i in range(40):
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                return data if isinstance(data, type(default)) else default
+            except FileNotFoundError:
+                return default
+            except ValueError:
+                if i >= 3:
+                    return default
+            except OSError:
+                if i >= 39:
+                    return default
+            time.sleep(0.05)
+        return default
 
     def _write(self, name: str, data) -> None:
         p = self.dir / name
         tmp = p.with_name(f"{p.name}.{os.getpid()}.{threading.get_ident()}.tmp")
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, p)
+        _replace_retry(tmp, p)
 
     def _append(self, name: str, obj: dict) -> None:
         with open(self.dir / name, "a", encoding="utf-8") as f:
