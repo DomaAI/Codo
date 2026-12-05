@@ -345,6 +345,12 @@ the same turn moves on to the next brain with the whole history, files and plan.
 
 **macOS** (native app)
 
+<p align="center">
+  <img src="assets/screens/mac-island.png" width="360" alt="The Codo island at the notch: an approval with Allow, Always and Don't allow, a conversation at work with its timer and stop button, a finished report and the Ask Codo field">
+  <br><sub><b>The Codo island at the notch.</b> Point at the notch to see what your agents are doing, approve with one click,
+  read finished answers and ask a quick question without opening the window. <code>⌃⌥C</code> opens it from any app.</sub>
+</p>
+
 <table>
   <tr>
     <td width="50%"><img src="assets/screens/mac-workflows.webp" alt="Workflows: plan, build, review, every step an agent"></td>
@@ -393,6 +399,7 @@ the same turn moves on to the next brain with the whole history, files and plan.
 | Edit Word, Excel, PowerPoint and ODF in place | ✓ | ✓ | ✓ |
 | Tested in CI on every push (on Windows also the window, NTFS paths and Edge) | ✓ | ✓ | ✓ |
 | iMessage, Gmail and Calendar triggers, system notifications | ✓ | | |
+| Island at the notch: agents at work, approvals, a quick question (`⌃⌥C`) | ✓ | | |
 | 18 languages, light and dark | ✓ | ✓ | ✓ |
 
 ## How it works
