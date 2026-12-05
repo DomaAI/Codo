@@ -13383,7 +13383,7 @@ HELP_TEXT = """\
   codo link | unlink           stałe połączenie folderu (autostart mostka)
   codo update                  aktualizacja do najnowszej wersji
   codo doctor                  diagnoza: połączenie, konto, PATH, autostart
-  codo completion SHELL        podpowiedzi Tab: bash, zsh, fish albo powershell (codo completion zsh > ~/.zfunc/_codo)
+  codo completion SHELL        podpowiedzi Tab: bash, zsh, fish, powershell albo nu (codo completion zsh > ~/.zfunc/_codo)
   codo skills [usun|przywroc]  umiejętności: własne agenta (projekt, globalne, archiwum) i z GitHuba
 
 {h_flagi}
@@ -13412,7 +13412,7 @@ def print_help() -> None:
         h_flagi=bold(_L("Flagi")), h_repl=bold(_L("W trybie interaktywnym"))))
 
 
-# ── Podpowiedzi Tab w powłoce (codo completion bash|zsh|fish|powershell, issue #5, #21, #24) ─────────────────────────
+# ── Podpowiedzi Tab w powłoce (codo completion bash|zsh|fish|powershell|nu, issue #5, #21, #24, #39) ─────────────────────────
 # Skrypt idzie na stdout bez kolorów i bez sieci, więc działa też przekierowany do pliku.
 # Na razie komendy najwyższego poziomu i kilka podkomend; flagi mogą dojść później.
 _COMPLETION_CMDS = (
@@ -13439,7 +13439,7 @@ _COMPLETION_SUBS = {
     "agents": ("on", "off", "fallback", "acp"),
     "skill": ("use", "clear", "add", "remove"),
     "skills": ("on", "off", "remove", "restore", "delete"),
-    "completion": ("bash", "zsh", "fish", "powershell"),
+    "completion": ("bash", "zsh", "fish", "powershell", "nu"),
 }
 _COMPLETION_NAMES = ("codo", "domaai", "doma")
 # Pozycje, dla których skrypt pyta `codo __complete RODZAJ` o prawdziwe wartości (issue #24):
@@ -13610,13 +13610,56 @@ def completion_script(shell: str) -> str | None:
                 "        }\n"
                 "    }\n"
                 "}\n")
+    if shell == "nu":
+        def nq(value: str) -> str:
+            return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+        dyn2 = {k[0]: v for k, v in _COMPLETION_DYNAMIC.items() if len(k) == 1}
+        dyn3 = {k[0]: v for k, v in _COMPLETION_DYNAMIC.items() if len(k) == 2}
+        lines = [
+            "# Nushell completion for codo",
+            "# Install: codo completion nu | save -f ($nu.data-dir | path join 'vendor/autoload/codo.nu')",
+            'def "nu-complete codo commands" [] {',
+            "    [" + " ".join(nq(c) for c, _ in _COMPLETION_CMDS) + "]",
+            "}",
+        ]
+        for kind in ("model", "skills", "agents"):
+            lines += [
+                f'def "nu-complete codo {kind}" [] {{',
+                f"    ^codo __complete {kind} | lines | each {{ |x| {{ value: $x }} }}",
+                "}",
+            ]
+        for command, subs in _COMPLETION_SUBS.items():
+            lines += [
+                f'def "nu-complete codo subs {command}" [] {{',
+                "    [" + " ".join(nq(s) for s in subs) + "]",
+                "}",
+            ]
+        for alias in _COMPLETION_NAMES:
+            lines += [
+                f'extern "{alias}" [',
+                '    command: string@"nu-complete codo commands"',
+                "    ...rest: string",
+                "]",
+            ]
+        for command in dict.fromkeys([*_COMPLETION_SUBS, *dyn2, *dyn3]):
+            args = []
+            if command in _COMPLETION_SUBS:
+                args.append(f'    subcommand: string@"nu-complete codo subs {command}"')
+            elif command in dyn2:
+                args.append(f'    value: string@"nu-complete codo {dyn2[command]}"')
+            if command in dyn3:
+                args.append(f'    value: string@"nu-complete codo {dyn3[command]}"')
+            args.append("    ...rest: string")
+            lines += [f'extern "codo {command}" [', *args, "]"]
+        return "\n".join(lines) + "\n"
     return None
 
 
 def cmd_completion(args: list[str]) -> int:
     script = completion_script(args[0] if args else "")
     if script is None:
-        print(_L("Użycie: codo completion bash|zsh|fish|powershell"), file=sys.stderr)
+        print(_L("Użycie: codo completion bash|zsh|fish|powershell|nu"), file=sys.stderr)
         return 2
     sys.stdout.write(script)
     return 0
@@ -14216,83 +14259,94 @@ def _ca_source() -> str:
     return _L("pęk kluczy macOS") if IS_MAC else ""
 
 
-def doctor() -> int:
+def doctor(json_output: bool = False) -> int:
     import platform
     import shutil
     import time as _time
     ok_all = True
+    checks: list[dict] = []
 
-    def row(ok: bool | None, label: str, detail: str = "") -> None:
+    def row(ok: bool | None, label: str, detail: str = "", cid: str = "", fix: str = "") -> None:
+        # cid: stały identyfikator dla skryptów (label bywa przetłumaczony i ma w sobie wersje, ścieżki)
         nonlocal ok_all
-        icon = green("✓") if ok else (yellow("!") if ok is None else red("✗"))
         if ok is False:
             ok_all = False
+        checks.append({"id": cid, "name": label, "ok": ok, "detail": detail, "fix": fix or None})
+        if json_output:
+            return
+        icon = green("✓") if ok else (yellow("!") if ok is None else red("✗"))
         print(f"  {icon} {label}" + (dim(f"  {detail}") if detail else ""))
 
-    print(bold(_Lf('{0} {1} · diagnoza\n', APP_NAME, VERSION)))
+    if not json_output:
+        print(bold(_Lf('{0} {1} · diagnoza\n', APP_NAME, VERSION)))
     py_ok = sys.version_info >= (3, 9)
-    row(py_ok, f"Python {platform.python_version()}", sys.executable if py_ok else _L("wymagany 3.9+"))
-    row(True, f"System {platform.system()} {platform.release()}")
+    row(py_ok, f"Python {platform.python_version()}", sys.executable if py_ok else _L("wymagany 3.9+"), "python")
+    row(True, f"System {platform.system()} {platform.release()}", cid="system")
     t0 = _time.time()
     try:
         info = _http("GET", "/cli/info", timeout=8, retries=0)
         ms = int((_time.time() - t0) * 1000)
-        row(True, _Lf('Połączenie z {0}', API_URL), f"{ms} ms")
+        row(True, _Lf('Połączenie z {0}', API_URL), f"{ms} ms", "connection")
         srv = info.get("version") or "?"
         if _ver_tuple(srv) > _ver_tuple(VERSION):
-            row(None, _Lf('Wersja {0}, na serwerze {1}', VERSION, srv), "codo update")
+            row(None, _Lf('Wersja {0}, na serwerze {1}', VERSION, srv), "codo update", "version", "codo update")
         else:
-            row(True, _Lf('Wersja aktualna ({0})', VERSION))
+            row(True, _Lf('Wersja aktualna ({0})', VERSION), cid="version")
     except Exception as e:  # noqa: BLE001
         row(False, _Lf('Połączenie z {0}', API_URL),
-            describe_error(e).replace(" Sprawdź internet albo uruchom: codo doctor", " Sprawdź internet."))
+            describe_error(e).replace(" Sprawdź internet albo uruchom: codo doctor", " Sprawdź internet."), "connection")
     dev = load_device()
     if dev:
         try:
             device_access_token(force=True)
-            row(True, _L("Konto: urządzenie sparowane"), dev.get("name") or "")
+            row(True, _L("Konto: urządzenie sparowane"), dev.get("name") or "", "account")
         except SystemExit:
-            row(False, _L("Konto: urządzenie odparowane"), "codo login")
+            row(False, _L("Konto: urządzenie odparowane"), "codo login", "account", "codo login")
         except Exception as e:  # noqa: BLE001
-            row(False, _L("Konto: nie udało się potwierdzić urządzenia"), describe_error(e))
+            row(False, _L("Konto: nie udało się potwierdzić urządzenia"), describe_error(e), "account")
     elif load_creds():
-        row(None, _L("Konto: stare logowanie hasłem"), "zalecane: codo logout && codo login")
+        row(None, _L("Konto: stare logowanie hasłem"), "zalecane: codo logout && codo login", "account",
+            "codo logout && codo login")
     else:
-        row(False, _L("Konto: niezalogowane"), "codo login")
+        row(False, _L("Konto: niezalogowane"), "codo login", "account", "codo login")
     m = load_settings().get("model")
-    row(True, "Model", m or _L("domyślny serwera"))
+    row(True, "Model", m or _L("domyślny serwera"), "model")
     bin_dir = str(Path(_self_path()).parent)
     on_path = any(Path(p).resolve() == Path(bin_dir).resolve()
                   for p in os.environ.get("PATH", "").split(os.pathsep) if p)
     row(on_path or None, _L("Komenda codo w PATH") if on_path else _Lf('{0} poza PATH', bin_dir),
-        "" if on_path else f'export PATH="{bin_dir}:$PATH"')
+        "" if on_path else f'export PATH="{bin_dir}:$PATH"', "path", "" if on_path else f'export PATH="{bin_dir}:$PATH"')
     try:
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         probe = CONFIG_DIR / ".zapis"
         probe.write_text("ok")
         probe.unlink()
-        row(True, _L("Konfiguracja"), str(CONFIG_DIR))
+        row(True, _L("Konfiguracja"), str(CONFIG_DIR), "config")
     except OSError as e:
-        row(False, _L("Konfiguracja nie do zapisu"), f"{CONFIG_DIR}: {e}")
+        row(False, _L("Konfiguracja nie do zapisu"), f"{CONFIG_DIR}: {e}", "config")
     links = _links_load()
     for folder, meta in links.items():
         exists = Path(folder).is_dir()
         row(exists, _Lf('Stałe połączenie: {0}', folder),
-            f"autostart {meta.get('autostart')}" if exists else _L("folder nie istnieje, codo unlink"))
+            f"autostart {meta.get('autostart')}" if exists else _L("folder nie istnieje, codo unlink"), "link",
+            "" if exists else "codo unlink")
     ca = _ca_source()
     row(bool(ca), _L("Certyfikaty TLS") if ca else _L("Brak certyfikatów TLS"),
-        ca or _install_hint("ca-certificates"))
+        ca or _install_hint("ca-certificates"), "tls", "" if ca else _install_hint("ca-certificates"))
     for tool, pkg, why in (("git", "git", _L("zmiany w repozytorium, /diff")),
                            ("rg", "ripgrep", _L("szybkie szukanie w kodzie"))):
         if _tool_path(tool):
-            row(True, pkg)
+            row(True, pkg, cid=pkg)
         else:
-            row(None, _Lf('Brak {0} (zalecane: {1})', pkg, why), _install_hint(pkg))
+            row(None, _Lf('Brak {0} (zalecane: {1})', pkg, why), _install_hint(pkg), pkg, _install_hint(pkg))
     tools = [t for t in ("node", "npm", "ruff") if shutil.which(t)]
     if tools:
-        row(True, _L("Narzędzia"), ", ".join(tools))
-    print()
-    print(green(_L("Wszystko działa.")) if ok_all else yellow(_L("Są problemy — szczegóły wyżej.")))
+        row(True, _L("Narzędzia"), ", ".join(tools), "tools")
+    if json_output:
+        print(json.dumps({"ok": ok_all, "version": VERSION, "checks": checks}, ensure_ascii=False))
+    else:
+        print()
+        print(green(_L("Wszystko działa.")) if ok_all else yellow(_L("Są problemy — szczegóły wyżej.")))
     return 0 if ok_all else 1
 
 
@@ -32630,7 +32684,7 @@ def main() -> int:
             return 0
         return self_update(force="--force" in args)
     if args[:1] == ["doctor"]:
-        return doctor()
+        return doctor(json_output=as_json)
     if args[:1] == ["work"] and args[1:2] in (["status"], ["stop"], ["log"], ["add"], ["kolejka"]):
         sub = args[1]
         if sub == "status":
@@ -55550,7 +55604,7 @@ _EN = {
 "Składam odpowiedź": "Composing answer",
 "Sprawdzam tropy": "Checking leads",
 "Łączę fakty": "Connecting facts",
-"{title}\n\n{h_start}\n  codo                         tryb interaktywny (rozmowa z agentem w tym folderze)\n  codo \"zadanie\"               jedno zadanie i koniec\n  codo -c | codo resume        wznów ostatnią rozmowę w folderze | wybierz z listy\n  codo -p \"zadanie\" [--json]   bez interfejsu, do skryptów: na wyjściu tylko odpowiedź\n                               (cat błąd.log | codo -p \"wyjaśnij\"; bez --yes nic nie uruchamia)\n  codo work \"cel\"              maraton: samodzielna praca do skutku, nawet godzinami i dniami\n    --bg --yes                 w tle (przeżywa zamknięcie terminala), --resume wznawia\n    --budget KR --hours H      twarde limity (domyślnie 3000 kr i 24 h; --days D)\n  codo work status|log -f|stop stan, dziennik na żywo, zatrzymanie\n  codo work add \"cel\"          kolejka celów robionych po kolei\n  codo serve [--yes]           mostek: zarządzaj tym folderem z czatu na madd.im/czat\n  codo ui [FOLDER]             okno Codo w przeglądarce: rozmowa, zgody, zmiany w plikach\n    --no-browser --port N      bez otwierania przeglądarki, stały port\n  codo team run \"cel\"          zespół agentów: prowadzący dzieli pracę, każdy członek w swojej kopii\n    --szablon X --bg --yes      szablony: para, produkt, naprawa, przeglad (codo team szablony)\n    --czlonek \"id:mózg:rola\"   własny skład; --budget KR --hours H --rownolegle N --bez-kopii\n  codo team status|log -f|stop|resume|apply|clean [ID]\n                               stan, dziennik, zatrzymanie, wznowienie, scalenie do projektu, sprzątanie\n  codo team plan|merge ID …    decyzja o planie albo scaleniu zadania; apply ID --pr otwiera PR\n\n{h_konto}\n  codo login                   logowanie przez przeglądarkę (--password = hasłem)\n  codo pair [KOD]              parowanie kodem z DomaAI Web → Codo\n  codo logout | unpair         wylogowanie / usunięcie parowania\n  codo status                  konto, folder, model, wersja\n  codo login openai            własny klucz: openai, anthropic, xai, google, mistral,\n                               deepseek, groq, openrouter, ollama, lmstudio albo URL /v1\n  codo konta [dodaj|usuń|użyj] podłączone konta API (kilka naraz, model: @xai/grok-4)\n  codo agenci                  Claude Code, Codex, Gemini CLI i agenci ACP z tego komputera\n  codo login agent             bez konta: pracują agenci z tego komputera, na Twoim planie\n\n{h_ustaw}\n  codo model [ID]              wybór modelu SI (bez ID = lista dostępnych)\n  codo link | unlink           stałe połączenie folderu (autostart mostka)\n  codo update                  aktualizacja do najnowszej wersji\n  codo doctor                  diagnoza: połączenie, konto, PATH, autostart\n  codo completion SHELL        podpowiedzi Tab: bash, zsh, fish albo powershell (codo completion zsh > ~/.zfunc/_codo)\n  codo skills [usun|przywroc]  umiejętności: własne agenta (projekt, globalne, archiwum) i z GitHuba\n\n{h_flagi}\n  --yes, -y                    zgoda z góry na komendy shell, instalacje, testy\n  --model ID                   model tylko dla tego uruchomienia\n  --effort POZIOM              wysiłek: low, medium, high, xhigh, max (też /effort)\n  --dir ŚCIEŻKA                pracuj w innym folderze\n  --site URL                   adres strony (dla mostka)\n\n{h_repl}\n  /help /commands /effort /resume /compact /init /todos /model /skill /skills /undo /diff /files /plan /pwd /cost\n  /clear /status /yes /work /zespol /konta /agenci /exit\n  @ścieżka dołącza plik lub folder (Tab podpowiada) · !polecenie uruchamia komendę od razu\n  Własne komendy: .codo/commands/NAZWA.md w projekcie albo ~/.config/doma/commands/NAZWA.md\n  Wiele linii: zakończ linię znakiem \\ albo otocz tekst trzema cudzysłowami \"\"\".\n\nPlik Codo.md w folderze to pamięć projektu: agent czyta go na starcie (DOMAAI.md też).\nKażda zmiana pliku ma kopię zapasową (.doma/backups), /undo cofa ostatnią.\n": "{title}\n\n{h_start}\n  codo                         interactive mode (conversation with the agent in this folder)\n  codo \"task\"                  one task and done\n  codo -c | codo resume        resume the last conversation in the folder | pick from a list\n  codo -p \"task\" [--json]      no interface, for scripts: only the answer is printed\n                               (cat error.log | codo -p \"explain\"; without --yes it runs nothing)\n  codo work \"goal\"             marathon: works on its own until done, even for hours and days\n    --bg --yes                 in the background (survives closing the terminal), --resume resumes\n    --budget CR --hours H      hard limits (default 3000 cr and 24 h; --days D)\n  codo work status|log -f|stop status, live log, stop\n  codo work add \"goal\"         queue of goals handled one by one\n  codo serve [--yes]           bridge: manage this folder from the chat at madd.im/czat\n  codo ui [FOLDER]             Codo window in the browser: chat, approvals, file changes\n    --no-browser --port N      do not open the browser, fixed port\n  codo team run \"goal\"         agent team: the lead splits the work, each member in its own copy\n    --szablon X --bg --yes      templates: para, produkt, naprawa, przeglad (codo team szablony)\n    --czlonek \"id:brain:role\"  custom members; --budget CR --hours H --rownolegle N --bez-kopii\n  codo team status|log -f|stop|resume|apply|clean [ID]\n                               status, live log, stop, resume, merge into the project, clean up\n  codo team plan|merge ID …    decide on the plan or on merging a task; apply ID --pr opens a PR\n\n{h_konto}\n  codo login                   log in through the browser (--password = with a password)\n  codo pair [CODE]             pair with a code from DomaAI Web → Codo\n  codo logout | unpair         log out / remove pairing\n  codo status                  account, folder, model, version\n  codo login openai            own key: openai, anthropic, xai, google, mistral,\n                               deepseek, groq, openrouter, ollama, lmstudio or a /v1 URL\n  codo accounts [add|remove|use] connected API accounts (several at once, model: @xai/grok-4)\n  codo agents                  Claude Code, Codex, Gemini CLI and ACP agents from this computer\n  codo login agent             no account: agents from this computer work, on your plan\n\n{h_ustaw}\n  codo model [ID]              choose the AI model (without ID = list of available ones)\n  codo link | unlink           permanent folder connection (bridge autostart)\n  codo update                  update to the latest version\n  codo doctor                  diagnostics: connection, account, PATH, autostart\n  codo completion SHELL        Tab completion: bash, zsh, fish or powershell (codo completion zsh > ~/.zfunc/_codo)\n  codo skills [rm|restore]     skills: the agent's own (project, global, archive) and from GitHub\n\n{h_flagi}\n  --yes, -y                    consent in advance to shell commands, installs, tests\n  --model ID                   model for this run only\n  --effort LEVEL               effort: low, medium, high, xhigh, max (also /effort)\n  --dir PATH                   work in a different folder\n  --site URL                   site address (for the bridge)\n\n{h_repl}\n  /help /commands /effort /resume /compact /init /todos /model /skill /skills /undo /diff /files /plan /pwd /cost\n  /clear /status /yes /work /zespol /accounts /agents /exit\n  @path attaches a file or folder (Tab suggests) · !command runs a command right away\n  Custom commands: .codo/commands/NAME.md in the project or ~/.config/doma/commands/NAME.md\n  Multiple lines: end the line with \\ or wrap the text in three quotes \"\"\".\n\nThe Codo.md file in the folder is the project memory: the agent reads it at startup (DOMAAI.md too).\nEvery file change has a backup (.doma/backups), /undo reverts the last one.\n",
+"{title}\n\n{h_start}\n  codo                         tryb interaktywny (rozmowa z agentem w tym folderze)\n  codo \"zadanie\"               jedno zadanie i koniec\n  codo -c | codo resume        wznów ostatnią rozmowę w folderze | wybierz z listy\n  codo -p \"zadanie\" [--json]   bez interfejsu, do skryptów: na wyjściu tylko odpowiedź\n                               (cat błąd.log | codo -p \"wyjaśnij\"; bez --yes nic nie uruchamia)\n  codo work \"cel\"              maraton: samodzielna praca do skutku, nawet godzinami i dniami\n    --bg --yes                 w tle (przeżywa zamknięcie terminala), --resume wznawia\n    --budget KR --hours H      twarde limity (domyślnie 3000 kr i 24 h; --days D)\n  codo work status|log -f|stop stan, dziennik na żywo, zatrzymanie\n  codo work add \"cel\"          kolejka celów robionych po kolei\n  codo serve [--yes]           mostek: zarządzaj tym folderem z czatu na madd.im/czat\n  codo ui [FOLDER]             okno Codo w przeglądarce: rozmowa, zgody, zmiany w plikach\n    --no-browser --port N      bez otwierania przeglądarki, stały port\n  codo team run \"cel\"          zespół agentów: prowadzący dzieli pracę, każdy członek w swojej kopii\n    --szablon X --bg --yes      szablony: para, produkt, naprawa, przeglad (codo team szablony)\n    --czlonek \"id:mózg:rola\"   własny skład; --budget KR --hours H --rownolegle N --bez-kopii\n  codo team status|log -f|stop|resume|apply|clean [ID]\n                               stan, dziennik, zatrzymanie, wznowienie, scalenie do projektu, sprzątanie\n  codo team plan|merge ID …    decyzja o planie albo scaleniu zadania; apply ID --pr otwiera PR\n\n{h_konto}\n  codo login                   logowanie przez przeglądarkę (--password = hasłem)\n  codo pair [KOD]              parowanie kodem z DomaAI Web → Codo\n  codo logout | unpair         wylogowanie / usunięcie parowania\n  codo status                  konto, folder, model, wersja\n  codo login openai            własny klucz: openai, anthropic, xai, google, mistral,\n                               deepseek, groq, openrouter, ollama, lmstudio albo URL /v1\n  codo konta [dodaj|usuń|użyj] podłączone konta API (kilka naraz, model: @xai/grok-4)\n  codo agenci                  Claude Code, Codex, Gemini CLI i agenci ACP z tego komputera\n  codo login agent             bez konta: pracują agenci z tego komputera, na Twoim planie\n\n{h_ustaw}\n  codo model [ID]              wybór modelu SI (bez ID = lista dostępnych)\n  codo link | unlink           stałe połączenie folderu (autostart mostka)\n  codo update                  aktualizacja do najnowszej wersji\n  codo doctor                  diagnoza: połączenie, konto, PATH, autostart\n  codo completion SHELL        podpowiedzi Tab: bash, zsh, fish, powershell albo nu (codo completion zsh > ~/.zfunc/_codo)\n  codo skills [usun|przywroc]  umiejętności: własne agenta (projekt, globalne, archiwum) i z GitHuba\n\n{h_flagi}\n  --yes, -y                    zgoda z góry na komendy shell, instalacje, testy\n  --model ID                   model tylko dla tego uruchomienia\n  --effort POZIOM              wysiłek: low, medium, high, xhigh, max (też /effort)\n  --dir ŚCIEŻKA                pracuj w innym folderze\n  --site URL                   adres strony (dla mostka)\n\n{h_repl}\n  /help /commands /effort /resume /compact /init /todos /model /skill /skills /undo /diff /files /plan /pwd /cost\n  /clear /status /yes /work /zespol /konta /agenci /exit\n  @ścieżka dołącza plik lub folder (Tab podpowiada) · !polecenie uruchamia komendę od razu\n  Własne komendy: .codo/commands/NAZWA.md w projekcie albo ~/.config/doma/commands/NAZWA.md\n  Wiele linii: zakończ linię znakiem \\ albo otocz tekst trzema cudzysłowami \"\"\".\n\nPlik Codo.md w folderze to pamięć projektu: agent czyta go na starcie (DOMAAI.md też).\nKażda zmiana pliku ma kopię zapasową (.doma/backups), /undo cofa ostatnią.\n": "{title}\n\n{h_start}\n  codo                         interactive mode (conversation with the agent in this folder)\n  codo \"task\"                  one task and done\n  codo -c | codo resume        resume the last conversation in the folder | pick from a list\n  codo -p \"task\" [--json]      no interface, for scripts: only the answer is printed\n                               (cat error.log | codo -p \"explain\"; without --yes it runs nothing)\n  codo work \"goal\"             marathon: works on its own until done, even for hours and days\n    --bg --yes                 in the background (survives closing the terminal), --resume resumes\n    --budget CR --hours H      hard limits (default 3000 cr and 24 h; --days D)\n  codo work status|log -f|stop status, live log, stop\n  codo work add \"goal\"         queue of goals handled one by one\n  codo serve [--yes]           bridge: manage this folder from the chat at madd.im/czat\n  codo ui [FOLDER]             Codo window in the browser: chat, approvals, file changes\n    --no-browser --port N      do not open the browser, fixed port\n  codo team run \"goal\"         agent team: the lead splits the work, each member in its own copy\n    --szablon X --bg --yes      templates: para, produkt, naprawa, przeglad (codo team szablony)\n    --czlonek \"id:brain:role\"  custom members; --budget CR --hours H --rownolegle N --bez-kopii\n  codo team status|log -f|stop|resume|apply|clean [ID]\n                               status, live log, stop, resume, merge into the project, clean up\n  codo team plan|merge ID …    decide on the plan or on merging a task; apply ID --pr opens a PR\n\n{h_konto}\n  codo login                   log in through the browser (--password = with a password)\n  codo pair [CODE]             pair with a code from DomaAI Web → Codo\n  codo logout | unpair         log out / remove pairing\n  codo status                  account, folder, model, version\n  codo login openai            own key: openai, anthropic, xai, google, mistral,\n                               deepseek, groq, openrouter, ollama, lmstudio or a /v1 URL\n  codo accounts [add|remove|use] connected API accounts (several at once, model: @xai/grok-4)\n  codo agents                  Claude Code, Codex, Gemini CLI and ACP agents from this computer\n  codo login agent             no account: agents from this computer work, on your plan\n\n{h_ustaw}\n  codo model [ID]              choose the AI model (without ID = list of available ones)\n  codo link | unlink           permanent folder connection (bridge autostart)\n  codo update                  update to the latest version\n  codo doctor                  diagnostics: connection, account, PATH, autostart\n  codo completion SHELL        Tab completion: bash, zsh, fish, powershell or nu (codo completion zsh > ~/.zfunc/_codo)\n  codo skills [rm|restore]     skills: the agent's own (project, global, archive) and from GitHub\n\n{h_flagi}\n  --yes, -y                    consent in advance to shell commands, installs, tests\n  --model ID                   model for this run only\n  --effort LEVEL               effort: low, medium, high, xhigh, max (also /effort)\n  --dir PATH                   work in a different folder\n  --site URL                   site address (for the bridge)\n\n{h_repl}\n  /help /commands /effort /resume /compact /init /todos /model /skill /skills /undo /diff /files /plan /pwd /cost\n  /clear /status /yes /work /zespol /accounts /agents /exit\n  @path attaches a file or folder (Tab suggests) · !command runs a command right away\n  Custom commands: .codo/commands/NAME.md in the project or ~/.config/doma/commands/NAME.md\n  Multiple lines: end the line with \\ or wrap the text in three quotes \"\"\".\n\nThe Codo.md file in the folder is the project memory: the agent reads it at startup (DOMAAI.md too).\nEvery file change has a backup (.doma/backups), /undo reverts the last one.\n",
 "Streszczenie wcześniejszej części rozmowy:\n": "Summary of the earlier part of the conversation:\n",
 "Claude Code": "Claude Code",
 "plan Claude": "Claude plan",
@@ -55943,7 +55997,7 @@ _EN.update({
     "Konfiguracja": "Config",
 })
 _EN.update({
-    "Użycie: codo completion bash|zsh|fish|powershell": "Usage: codo completion bash|zsh|fish|powershell",
+    "Użycie: codo completion bash|zsh|fish|powershell|nu": "Usage: codo completion bash|zsh|fish|powershell|nu",
 })
 
 

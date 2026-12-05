@@ -33,7 +33,7 @@
   <a href="README.pl.md">Polski</a>
 </p>
 
-**Codo é um agente de terminal open source e um app de desktop que transforma em uma equipe os agentes de programação que você já paga.** Claude Code com a sua assinatura do Claude, Codex com a sua assinatura do ChatGPT, Gemini CLI, Cursor CLI, GitHub Copilot CLI e mais 20, além de qualquer chave de API ou um modelo local. Todos compartilham uma única conversa: quando uma assinatura chega ao limite, o próximo modelo termina a mesma etapa.
+**Codo é um agente de terminal de código aberto e um aplicativo de desktop que reúne em uma equipe os agentes de programação que você já paga.** Claude Code com a sua assinatura do Claude, Codex com a sua assinatura do ChatGPT, Gemini CLI, Cursor CLI, GitHub Copilot CLI e mais 20, além de qualquer chave de API ou um modelo local. Todos compartilham uma única conversa: quando uma assinatura atinge o limite, o próximo modelo conclui a mesma etapa.
 
 <p align="center">
   <img src="../../assets/demo/many-brains.webp" width="900" alt="Claude Code → Codex">
@@ -42,12 +42,12 @@
 
 ## Por que Codo
 
-- **Bots que trabalham sozinhos.** Descreva a tarefa com suas palavras ou escolha um dos oito bots prontos. O bot roda em um horário ou em um evento (arquivo novo, webhook, e-mail, pull request), escreve arquivos, executa comandos, monta uma página e avisa você pelo Telegram, Discord, Slack ou e-mail. Com limite diário para o trabalho em segundo plano e horários de silêncio.
-- **Nunca mais travado em um limite.** O Claude Code acabou? A etapa passa para o Codex, o Gemini, a sua chave de API ou um modelo local, com a conversa inteira.
-- **Nenhuma assinatura nova.** O Codo usa as ferramentas oficiais de linha de comando com as assinaturas que você já tem e não passa a sua conta por um proxy.
-- **Equipes de agentes.** Compare respostas lado a lado, um líder divide o trabalho (cada um na sua própria cópia git), revisão cruzada, votação.
+- **Robôs que trabalham sozinhos.** Descreva a tarefa com suas palavras ou escolha um dos oito robôs prontos. O robô roda em um horário ou em um evento (arquivo novo, webhook, e-mail, pull request), escreve arquivos, executa comandos, monta uma página e avisa você pelo Telegram, Discord, Slack ou e-mail. Com limite diário para o trabalho em segundo plano e horários de silêncio.
+- **Nunca mais preso a um limite.** O Claude Code atingiu o limite? A etapa passa para o Codex, o Gemini, sua chave de API ou um modelo local, com a conversa inteira.
+- **Nenhuma assinatura nova.** O Codo usa as ferramentas oficiais de linha de comando com as assinaturas que você já tem e não encaminha sua conta por um proxy.
+- **Equipes de agentes.** Compare respostas lado a lado, um líder divide o trabalho (cada um em sua própria cópia do repositório Git), revisão cruzada e votação.
 - **Agentes sempre ativos.** `codo host` mantém os agentes rodando em um servidor, e eles respondem pelo Telegram, Discord, Slack, WhatsApp, Signal e e-mail.
-- **MCP, skills, memória do projeto (Codo.md) e `/undo` para cada alteração.**
+- **MCP, habilidades (skills), memória do projeto (Codo.md) e `/undo` para cada alteração.**
 - **Também totalmente local:** Ollama, LM Studio, vLLM ou qualquer endpoint `/v1`. Feito na Europa.
 
 <a name="install"></a>
@@ -80,8 +80,8 @@ codo team run "objetivo" # uma equipe de agentes
 
 Documentação completa (em inglês): **[README.md](../../README.md)** · Perguntas e ideias: [Discussions](https://github.com/DomaAI/Codo/discussions)
 
-Se o Codo te livrou de um limite, uma ⭐ ajuda outros desenvolvedores a encontrá-lo.
+Se o Codo ajudou você a contornar um limite, uma ⭐ ajuda outros desenvolvedores a encontrá-lo.
 
 ---
 
-Apache License 2.0. Feito pela MADD na Polônia.
+Licença Apache 2.0. Feito pela MADD na Polônia.

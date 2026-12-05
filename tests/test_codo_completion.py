@@ -23,7 +23,7 @@ spec = importlib.util.spec_from_loader(loader.name, loader)
 cli = importlib.util.module_from_spec(spec)
 loader.exec_module(cli)
 
-SHELLS = ("bash", "zsh", "fish", "powershell")
+SHELLS = ("bash", "zsh", "fish", "powershell", "nu")
 CODO_FILE = Path(loader.path)
 
 
@@ -80,7 +80,20 @@ class CompletionScripts(unittest.TestCase):
             code, out, err = run_main(*argv)
             self.assertEqual(code, 2)
             self.assertEqual(out, "")
-            self.assertIn("bash|zsh|fish|powershell", err)
+            self.assertIn("bash|zsh|fish|powershell|nu", err)
+
+    def test_nu_script_defines_externs_and_dynamic_completers(self):
+        script = cli.completion_script("nu")
+
+        self.assertIn('extern "codo"', script)
+        for kind in ("model", "skills", "agents"):
+            self.assertIn(f"__complete {kind}", script)
+        for command, subs in cli._COMPLETION_SUBS.items():
+            self.assertIn(f'extern "codo {command}"', script)
+            for sub in subs:
+                self.assertIn(f'"{sub}"', script)
+        for kind in cli._COMPLETION_DYNAMIC.values():
+            self.assertIn(kind, script)
 
     def test_every_dynamic_position_is_a_real_subcommand(self):
         for key, kind in cli._COMPLETION_DYNAMIC.items():
@@ -149,6 +162,30 @@ class RealPowerShell(unittest.TestCase):
                          ["1:company completion", "2:powershell", "3:status stop", "4:vendor-model-a"], res.stderr)
 
 
+@unittest.skipUnless(shutil.which("nu"), "nu not installed")
+class RealNushell(unittest.TestCase):
+    """Prawdziwy Nushell: skrypt się wczytuje, a --ide-complete podaje to, co pokazałby Tab."""
+
+    def complete(self, tmp: Path, script: str, line: str) -> list:
+        f = tmp / "q.nu"
+        f.write_text(script + line, encoding="utf-8")
+        res = subprocess.run(["nu", "-n", "--ide-complete", str(len((script + line).encode("utf-8"))), str(f)],
+                             text=True, capture_output=True, env=shell_env(tmp), timeout=120)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        items = json.loads(res.stdout).get("completions") or []
+        return sorted(i.get("label") if isinstance(i, dict) else i for i in items)
+
+    def test_script_loads_and_completes(self):
+        tmp = Path(tempfile.mkdtemp(prefix="codo-nu-"))
+        fake_codo(tmp)
+        write_models_cache(["vendor-model-a"])
+        script = cli.completion_script("nu")
+        self.assertIn("model", self.complete(tmp, script, "codo mod"))
+        self.assertEqual(self.complete(tmp, script, "codo completion "), ["bash", "fish", "nu", "powershell", "zsh"])
+        self.assertEqual(self.complete(tmp, script, "codo work "), ["add", "log", "status", "stop"])
+        self.assertIn("vendor-model-a", self.complete(tmp, script, "codo model "))
+
+
 # Na Windows „bash” to zwykle launcher WSL (bez dystrybucji kończy się kodem 1), więc prawdziwe powłoki
 # sprawdzamy tylko na Linuksie i macOS.
 @unittest.skipIf(sys.platform == "win32", "POSIX shells only")
@@ -177,7 +214,7 @@ class RealShells(unittest.TestCase):
             'COMP_WORDS=(doma completion ""); COMP_CWORD=2; _codo; echo "3:${COMPREPLY[*]}"\n')
         res = subprocess.run(["bash", "--norc", "--noprofile"], input=probe, text=True, capture_output=True)
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(res.stdout.splitlines(), ["1:work", "2:status stop", "3:bash zsh fish powershell"])
+        self.assertEqual(res.stdout.splitlines(), ["1:work", "2:status stop", "3:bash zsh fish powershell nu"])
 
     def test_bash_asks_codo_for_models_and_skills(self):
         if not shutil.which("bash"):
