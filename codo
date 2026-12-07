@@ -19141,7 +19141,7 @@ def use_local_agents() -> int:
     return 0
 
 
-def cmd_agents(arg: str = "") -> int:
+def cmd_agents(arg: str = "", *, as_json: bool = False) -> int:
     """/agenci, codo agenci: wykryci agenci, stan limitów, przełączanie zapasu."""
     import time as _t
     a = (arg or "").strip().lower()
@@ -19190,18 +19190,31 @@ def cmd_agents(arg: str = "") -> int:
                 versions[k] = v
     rows = []
     missing = []
+    inventory = []
+    now = _t.time()
     for k, info in _AGENTS.items():
         p = found.get(k)
         acp = _agent_acp(k)
+        lim = (SESSION.get("agent_limit") or {}).get(k)
+        limited = lim is not None and lim > now
+        if as_json:
+            row = {"id": k, "label": info["label"], "installed": bool(p),
+                   "version": versions.get(k) or None, "ready": bool(p) and not limited}
+            if not p:
+                row["install"] = (info.get("acp_install") if acp else None) or info["install"]
+            inventory.append(row)
+            continue
         if not p:
-            how = info.get("acp_install") if acp and info.get("acp_install") else info["install"]
+            how = (info.get("acp_install") if acp else None) or info["install"]
             missing.append(dim(_Lf('○ {0}  nie zainstalowany · {1}', info['label'], how)))
             continue
-        lim = (SESSION.get("agent_limit") or {}).get(k)
-        state = (yellow(_Lf('w limicie, wraca za {0} min', max(1, int((lim - _t.time()) / 60)))) if lim and lim > _t.time()
+        state = (yellow(_Lf('w limicie, wraca za {0} min', max(1, int((lim - now) / 60)))) if limited
                  else green(_L("gotowy")))
         tag = dim(" ACP") if acp else ""
         rows.append(f"{green('●')} {bold(info['label'])} {dim(versions.get(k, ''))}{tag}  {state}  {dim('/model agent:' + k)}")
+    if as_json:
+        print(json.dumps(inventory, ensure_ascii=False))
+        return 0
     rows += missing
     rows.append("")
     rows.append(dim(_L("Zapas przy limicie: ") + (_L("model Codo") if st.get("agent_fallback", True) else _L("wyłączony"))
@@ -32613,6 +32626,8 @@ def main() -> int:
         args = args[1:]
     elif cont:
         SESSION["start_resume"] = "last"
+    if as_json and args in (["agents"], ["agenci"]):
+        return cmd_agents(as_json=True)
     model = current_model(model)
     if _ensure_codo_command() and _tty():
         print(dim(_L("  Nowa nazwa: ")) + bold("Codo") + dim(_L(". Od teraz uruchamiasz komendą "))
