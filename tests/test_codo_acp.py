@@ -10,6 +10,7 @@ import signal
 import sys
 import tempfile
 import textwrap
+import time
 import threading
 import unittest
 from pathlib import Path
@@ -243,6 +244,32 @@ class CodoAcpTests(unittest.TestCase):
         self.assertIn("npm install -g @qwen-code/qwen-code@latest", out)   # niezainstalowany z komendą
         self.assertIn("/model agent:goose", out)                            # wykryty (atrapa)
         self.assertIn("goose", dict(cli.agents_available()))
+
+    def test_agents_json_reports_ready_limited_and_missing_agents(self):
+        installed = {"goose": "fake-goose", "codex": "fake-codex"}
+        versions = {"fake-goose": "1.2.3", "fake-codex": ""}
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patch.object(sys, "argv", ["codo", "agents", "--json"]))
+            stack.enter_context(patch.object(cli, "_agent_bin", side_effect=installed.get))
+            version = stack.enter_context(
+                patch.object(cli, "_agent_version", side_effect=versions.__getitem__))
+            stack.enter_context(patch.dict(cli.SESSION, {"agent_limit": {"codex": time.time() + 3600}}))
+            out = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            err = stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
+            self.assertEqual(cli.main(), 0)
+
+        self.assertEqual(err.getvalue(), "")
+        data = json.loads(out.getvalue())
+        self.assertEqual([row["id"] for row in data], list(cli._AGENTS))
+        rows = {row["id"]: row for row in data}
+        self.assertEqual(rows["goose"], {"id": "goose", "label": cli._AGENTS["goose"]["label"],
+                                        "installed": True, "version": "1.2.3", "ready": True})
+        self.assertEqual(rows["codex"], {"id": "codex", "label": cli._AGENTS["codex"]["label"],
+                                        "installed": True, "version": None, "ready": False})
+        self.assertEqual(rows["qwen"], {"id": "qwen", "label": cli._AGENTS["qwen"]["label"],
+                                       "installed": False, "version": None, "ready": False,
+                                       "install": cli._AGENTS["qwen"]["install"]})
+        self.assertCountEqual([call.args[0] for call in version.call_args_list], list(versions))
 
     # ── rozmowa ACP ──────────────────────────────────────────────────────
     def test_initialize_new_session_and_streamed_text(self):

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`codo agents --json`** lists coding agents, versions, readiness and install hints as JSON for scripts (#52).
 - **Nix: `flake.lock` is committed.** `nix run github:DomaAI/Codo` now uses the same tested nixpkgs revision for everyone instead of resolving `nixos-unstable` on each machine, so builds are reproducible and come from the binary cache (#42).
 
 ## 0.34.0

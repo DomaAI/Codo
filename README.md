@@ -238,6 +238,9 @@ Claude Code, Codex, Gemini CLI, Grok, GitHub Copilot CLI, Cursor CLI, OpenCode, 
 Mistral Vibe, goose, Cline, Kilo, Kiro CLI, Devin CLI, Factory Droid, Auggie, OpenHands, Qoder CLI,
 CodeBuddy Code, Blackbox CLI, Docker Agent, fast-agent, Stakpak, Code Assistant and any other ACP agent.
 `codo agents` lists the ones found on your computer.
+Use `codo agents --json` in scripts for an array with each agent's `id`, `label`, `installed`, `version`,
+and `ready` fields. `version` is `null` when unavailable. `ready` reflects whether Codo detected the agent
+and has no active usage limit recorded for it. Missing agents include an `install` hint.
 
 **APIs and local models:** OpenAI, Anthropic, xAI, Google, Mistral, DeepSeek, Groq, OpenRouter, MaddLabs,
 Ollama, LM Studio, vLLM, llama.cpp server and any OpenAI compatible `/v1` endpoint.
