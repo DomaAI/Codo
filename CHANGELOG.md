@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Offline is noticed right after start.** For the first 20 seconds of every Codo process the network check returned a cached "online" on systems whose monotonic clock starts with the process (macOS), so `CODO_OFFLINE` and a real lost connection were ignored and the turn waited for a timeout instead of moving to a local model (#60).
+- **Tests no longer read your real Codo setup.** The suite uses an empty home and config folder on its own, so `python3 -m unittest discover -s tests` passes on a machine with Codo configured and Ollama running (#60).
 - Discover `codo agents --json` and `codo doctor --json` in help and shell completion; the manual now also covers the agents flag.
 - **No more leaked pipe per agent turn.** Every turn with Claude Code, Codex, Gemini CLI or an ACP agent left the agent's stdout open, one file descriptor per turn, which added up in long sessions, `codo work` marathons and team runs. The pipes are now closed when the turn ends, on success, error and timeout (#61).
 - **`codo agents --json`** lists coding agents, versions, readiness and install hints as JSON for scripts (#52).

@@ -1213,7 +1213,7 @@ class _Editor:
 
 
 
-_FOOTER_MODEL = {"at": 0.0, "value": ""}
+_FOOTER_MODEL = {"at": float("-inf"), "value": ""}
 
 
 def _footer_model() -> str:
@@ -13717,7 +13717,9 @@ def fetch_models() -> tuple[list, str | None]:
 # pamięcią rozmowy (Lopus na serwerze, Codex, Claude Code, Gemini w swoich sesjach) dostaje przy
 # kolejnej turze to, co w międzyczasie powiedziały inne mózgi, a nie tylko ostatnie polecenie.
 _MODELS_CACHE = CONFIG_DIR / "modele-cache.json"
-_ONLINE = {"at": 0.0, "ok": True}
+# -inf, nie 0.0: time.monotonic() bywa liczony od startu procesu (macOS), a wtedy pierwsze 20 s
+# brało domyślne „jest sieć” i pomijało CODO_OFFLINE oraz prawdziwe sprawdzenie (#60).
+_ONLINE = {"at": float("-inf"), "ok": True}
 
 
 def _models_cache_put(key: str, data) -> None:
