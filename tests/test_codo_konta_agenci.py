@@ -1,6 +1,7 @@
 """Codo 0.21.0: własne konta API (kilka naraz) i agenci zewnętrzni. Bez sieci i bez dostawców LLM:
 serwer zgodny z OpenAI działa lokalnie, a claude/codex/gemini to atrapy wypisujące JSONL."""
 import contextlib
+import gc
 import importlib.machinery
 import importlib.util
 import io
@@ -11,6 +12,7 @@ import tempfile
 import textwrap
 import threading
 import unittest
+import warnings
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -411,6 +413,27 @@ class CodoKontaAgenciTests(unittest.TestCase):
         ok, out, _ = self._turn("agent:claude", "zrób coś")
         self.assertFalse(ok)
         self.assertIn("codo login", out)
+
+    def test_native_agent_turn_closes_pipes(self):
+        # #61: tura Claude Code / Codex / Gemini zostawiała otwarty stdout agenta
+        procs = []
+        real_popen = cli.subprocess.Popen
+
+        def popen(*args, **kwargs):
+            procs.append(real_popen(*args, **kwargs))
+            return procs[-1]
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            with patch.object(cli.subprocess, "Popen", side_effect=popen):
+                ok, out, _ = self._turn("agent:claude", "zrób coś")
+            gc.collect()
+        self.assertTrue(ok, out)
+        self.assertTrue(procs)
+        for proc in procs:
+            if proc.stdout is not None:
+                self.assertTrue(proc.stdout.closed)
+        self.assertEqual([str(w.message) for w in caught if issubclass(w.category, ResourceWarning)], [])
 
     def test_missing_agent_and_no_account_provider(self):
         os.environ["CODO_AGENT_CLAUDE"] = str(self.bin / "brak")
