@@ -1,6 +1,7 @@
 """Codo: agenci ACP (Agent Client Protocol, JSON-RPC 2.0 po stdio). Bez sieci, bez dostawców SI i bez
 prawdziwych agentów: atrapa agenta ACP to mały skrypt Pythona, który prowadzi rozmowę według polecenia."""
 import contextlib
+import gc
 import importlib.machinery
 import importlib.util
 import io
@@ -13,6 +14,7 @@ import textwrap
 import time
 import threading
 import unittest
+import warnings
 from pathlib import Path
 from unittest.mock import patch
 
@@ -272,6 +274,26 @@ class CodoAcpTests(unittest.TestCase):
         self.assertCountEqual([call.args[0] for call in version.call_args_list], list(versions))
 
     # ── rozmowa ACP ──────────────────────────────────────────────────────
+    def test_turn_closes_agent_pipes(self):
+        # #61: każda tura zostawiała otwarty stdout agenta (jeden deskryptor na turę)
+        procs = []
+        real_popen = cli.subprocess.Popen
+
+        def popen(*args, **kwargs):
+            procs.append(real_popen(*args, **kwargs))
+            return procs[-1]
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            with patch.object(cli.subprocess, "Popen", side_effect=popen):
+                ok, out, _ = self._turn("tekst")
+            gc.collect()
+        self.assertTrue(ok, out)
+        self.assertEqual(len(procs), 1)
+        self.assertTrue(procs[0].stdout.closed)
+        self.assertTrue(procs[0].stdin.closed)
+        self.assertEqual([str(w.message) for w in caught if issubclass(w.category, ResourceWarning)], [])
+
     def test_initialize_new_session_and_streamed_text(self):
         ok, out, msgs = self._turn("tekst")
         self.assertTrue(ok, out)

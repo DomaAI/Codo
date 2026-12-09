@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **No more leaked pipe per agent turn.** Every turn with Claude Code, Codex, Gemini CLI or an ACP agent left the agent's stdout open, one file descriptor per turn, which added up in long sessions, `codo work` marathons and team runs. The pipes are now closed when the turn ends, on success, error and timeout (#61).
 - **`codo agents --json`** lists coding agents, versions, readiness and install hints as JSON for scripts (#52).
 - **Nix: `flake.lock` is committed.** `nix run github:DomaAI/Codo` now uses the same tested nixpkgs revision for everyone instead of resolving `nixos-unstable` on each machine, so builds are reproducible and come from the binary cache (#42).
 

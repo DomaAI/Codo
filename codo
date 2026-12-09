@@ -18969,6 +18969,11 @@ def run_external_agent(kind: str, prompt: str, mode: str, auto_yes: bool, sid: s
     finally:
         if proc.poll() is None:
             _kill_tree(proc)
+        for pipe in (proc.stdin, proc.stdout):   # #61: bez tego każda tura zostawiała otwarty deskryptor
+            try:
+                pipe.close()
+            except OSError:
+                pass
         try:
             err_file.seek(0)
             err = err_file.read()[-4000:].decode("utf-8", errors="replace")
@@ -19740,20 +19745,30 @@ class _AcpConn:
         self.n = 0
         self.wlock = threading.Lock()
         self.sid = None
-        threading.Thread(target=self._reader, daemon=True).start()
+        self.reader = threading.Thread(target=self._reader, daemon=True)
+        self.reader.start()
 
     def _reader(self) -> None:
-        for raw in iter(self.proc.stdout.readline, b""):
-            line = raw.decode("utf-8", errors="replace").strip()
-            if not line.startswith("{"):
-                continue
+        try:
+            for raw in iter(self.proc.stdout.readline, b""):
+                line = raw.decode("utf-8", errors="replace").strip()
+                if not line.startswith("{"):
+                    continue
+                try:
+                    msg = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(msg, dict):
+                    self.q.put(msg)
+        except (OSError, ValueError):
+            pass
+        finally:
+            # potok zamyka ten wątek po EOF: zamknięcie z głównego wątku w trakcie readline czekałoby na blokadę
             try:
-                msg = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(msg, dict):
-                self.q.put(msg)
-        self.q.put(None)
+                self.proc.stdout.close()
+            except OSError:
+                pass
+            self.q.put(None)
 
     def send(self, obj: dict) -> None:
         data = (json.dumps(dict({"jsonrpc": "2.0"}, **obj), ensure_ascii=False) + "\n").encode("utf-8")
@@ -19937,6 +19952,7 @@ def run_acp_agent(kind: str, prompt: str, mode: str, auto_yes: bool, sid: str | 
             proc.wait(timeout=3)
         except subprocess.TimeoutExpired:
             _kill_tree(proc)
+        conn.reader.join(timeout=2)   # po końcu procesu wątek dochodzi do EOF i zamyka stdout (#61)
         try:
             err_file.seek(0)
             err = err_file.read()[-4000:].decode("utf-8", errors="replace")
