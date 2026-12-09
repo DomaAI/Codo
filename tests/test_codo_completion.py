@@ -91,9 +91,48 @@ class CompletionScripts(unittest.TestCase):
         for command, subs in cli._COMPLETION_SUBS.items():
             self.assertIn(f'extern "codo {command}"', script)
             for sub in subs:
-                self.assertIn(f'"{sub}"', script)
+                if sub.startswith("--"):
+                    signature = script.split(f'extern "codo {command}" [', 1)[1].split("\n]", 1)[0]
+                    self.assertIn(f"\n    {sub}", signature)
+                else:
+                    self.assertIn(f'"{sub}"', script)
         for kind in cli._COMPLETION_DYNAMIC.values():
             self.assertIn(kind, script)
+
+    def test_json_options_are_in_generated_completions(self):
+        commands = ("agents", "doctor")
+        for shell, fragments in {
+            "bash": ("{cmd}) COMPREPLY=",),
+            "zsh": ("{cmd}) compadd --",),
+            "fish": ("__fish_seen_subcommand_from {cmd};", "-l json"),
+            "powershell": ("'{cmd}' = @(", "'--json'"),
+        }.items():
+            script = cli.completion_script(shell)
+            for command in commands:
+                with self.subTest(shell=shell, command=command):
+                    self.assertTrue(any(
+                        all(f.format(cmd=command) in line for f in fragments) and
+                        ("--json" in line or shell == "fish")
+                        for line in script.splitlines()
+                    ))
+        script = cli.completion_script("nu")
+        for command in commands:
+            with self.subTest(shell="nu", command=command):
+                self.assertIn(f'extern "codo {command}" [', script)
+                signature = script.split(f'extern "codo {command}" [', 1)[1].split("\n]", 1)[0]
+                self.assertIn("\n    --json", signature)
+                self.assertEqual("subcommand?" in signature, command == "agents")
+
+    def test_help_lists_json_options_in_both_languages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for language, agents in (("pl", "agenci"), ("en", "agents")):
+                with self.subTest(language=language):
+                    env = {**os.environ, "CODO_LANG": language, "DOMA_CONFIG_DIR": tmp}
+                    result = subprocess.run([sys.executable, str(CODO_FILE), "help"],
+                                            text=True, capture_output=True, env=env, timeout=20)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    for command in (agents, "doctor"):
+                        self.assertIn(f"codo {command} [--json]", result.stdout)
 
     def test_every_dynamic_position_is_a_real_subcommand(self):
         for key, kind in cli._COMPLETION_DYNAMIC.items():
@@ -211,10 +250,13 @@ class RealShells(unittest.TestCase):
         probe = cli.completion_script("bash") + (
             'COMP_WORDS=(codo wo); COMP_CWORD=1; _codo; echo "1:${COMPREPLY[*]}"\n'
             'COMP_WORDS=(codo work s); COMP_CWORD=2; _codo; echo "2:${COMPREPLY[*]}"\n'
-            'COMP_WORDS=(doma completion ""); COMP_CWORD=2; _codo; echo "3:${COMPREPLY[*]}"\n')
+            'COMP_WORDS=(doma completion ""); COMP_CWORD=2; _codo; echo "3:${COMPREPLY[*]}"\n'
+            'COMP_WORDS=(codo agents --j); COMP_CWORD=2; _codo; echo "4:${COMPREPLY[*]}"\n'
+            'COMP_WORDS=(codo doctor --j); COMP_CWORD=2; _codo; echo "5:${COMPREPLY[*]}"\n')
         res = subprocess.run(["bash", "--norc", "--noprofile"], input=probe, text=True, capture_output=True)
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(res.stdout.splitlines(), ["1:work", "2:status stop", "3:bash zsh fish powershell nu"])
+        self.assertEqual(res.stdout.splitlines(), ["1:work", "2:status stop", "3:bash zsh fish powershell nu",
+                          "4:--json", "5:--json"])
 
     def test_bash_asks_codo_for_models_and_skills(self):
         if not shutil.which("bash"):
