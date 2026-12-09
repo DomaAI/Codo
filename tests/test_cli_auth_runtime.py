@@ -6,6 +6,9 @@ import io
 import json
 import os
 from pathlib import Path
+import sys as _sys  # noqa: E402
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+import izolacja  # noqa: E402,F401  pusty HOME i DOMA_CONFIG_DIR przed załadowaniem codo (#60)
 import tempfile
 import unittest
 from unittest.mock import patch

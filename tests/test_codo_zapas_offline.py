@@ -11,6 +11,9 @@ import textwrap
 import unittest
 import urllib.error
 from pathlib import Path
+import sys as _sys  # noqa: E402
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+import izolacja  # noqa: E402,F401  pusty HOME i DOMA_CONFIG_DIR przed załadowaniem codo (#60)
 from unittest.mock import patch
 # Codo w procesie potomnym pisze do potoku w UTF-8 (na Windows potok ma stronę kodową ANSI, cp1252).
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
@@ -84,12 +87,27 @@ class ZmianaMozguTests(base.CodoKontaAgenciTests):
         self.assertIsNone(cli._backup_brain(400, {"agent:claude"}))
         os.environ.pop("CODO_ONLINE")
         os.environ["CODO_OFFLINE"] = "1"
-        cli._ONLINE["at"] = 0
+        cli._ONLINE["at"] = float("-inf")
         local = cli.local_brains()[0]
         self.assertEqual(cli._backup_brain("net", {"agent:claude"}), local)   # Codex bez sieci nie pomoże
         st["backup_brain_off"] = True
         cli.save_settings(st)
         self.assertIsNone(cli._backup_brain("net", set()))
+
+
+class OnlineCacheTests(unittest.TestCase):
+    def test_offline_is_respected_right_after_start(self):
+        # #60: time.monotonic() bywa liczony od startu procesu; pamięć „jest sieć” z at=0.0 wygrywała
+        # przez pierwsze 20 s i CODO_OFFLINE (albo prawdziwy brak sieci) nie działał.
+        import importlib.machinery
+        import importlib.util
+        loader = importlib.machinery.SourceFileLoader("codo_online_swiezy", SCRIPT)
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        fresh = importlib.util.module_from_spec(spec)
+        loader.exec_module(fresh)
+        with patch.dict(os.environ, {"CODO_OFFLINE": "1"}), patch("time.monotonic", return_value=0.5):
+            os.environ.pop("CODO_ONLINE", None)
+            self.assertFalse(fresh.online())
 
 
 class ZapasAppServerTests(unittest.TestCase):
