@@ -103,7 +103,7 @@ class CompletionScripts(unittest.TestCase):
             self.assertIn(kind, script)
 
     def test_json_options_are_in_generated_completions(self):
-        commands = ("agents", "doctor")
+        commands = ("agents", "doctor", "version")
         for shell, fragments in {
             "bash": ("{cmd}) COMPREPLY=",),
             "zsh": ("{cmd}) compadd --",),
@@ -134,7 +134,7 @@ class CompletionScripts(unittest.TestCase):
                     result = subprocess.run([sys.executable, str(CODO_FILE), "help"],
                                             text=True, capture_output=True, env=env, timeout=20)
                     self.assertEqual(result.returncode, 0, result.stderr)
-                    for command in (agents, "doctor"):
+                    for command in (agents, "doctor", "version"):
                         self.assertIn(f"codo {command} [--json]", result.stdout)
 
     def test_every_dynamic_position_is_a_real_subcommand(self):
