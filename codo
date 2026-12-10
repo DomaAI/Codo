@@ -19311,17 +19311,26 @@ class _AcpTerminal:
         threading.Thread(target=self._pump, daemon=True).start()
 
     def _pump(self) -> None:
-        for chunk in iter(lambda: self.proc.stdout.read1(4096) if hasattr(self.proc.stdout, "read1")
-                          else self.proc.stdout.read(4096), b""):
-            self.buf += chunk
-            if len(self.buf) > self.limit:
-                cut = len(self.buf) - self.limit
-                while cut < len(self.buf) and (self.buf[cut] & 0xC0) == 0x80:   # granica znaku UTF-8
-                    cut += 1
-                self.buf = self.buf[cut:]
-                self.truncated = True
-        self.proc.wait()
-        self.done.set()
+        try:
+            for chunk in iter(lambda: self.proc.stdout.read1(4096) if hasattr(self.proc.stdout, "read1")
+                              else self.proc.stdout.read(4096), b""):
+                self.buf += chunk
+                if len(self.buf) > self.limit:
+                    cut = len(self.buf) - self.limit
+                    while cut < len(self.buf) and (self.buf[cut] & 0xC0) == 0x80:   # granica znaku UTF-8
+                        cut += 1
+                    self.buf = self.buf[cut:]
+                    self.truncated = True
+        except (OSError, ValueError):
+            pass
+        finally:
+            # potok zamyka wątek, który go czyta: bez tego każde polecenie agenta zostawiało deskryptor
+            try:
+                self.proc.stdout.close()
+            except OSError:
+                pass
+            self.proc.wait()
+            self.done.set()
 
     def exit_status(self) -> dict | None:
         if not self.done.is_set():

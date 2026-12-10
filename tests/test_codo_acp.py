@@ -408,6 +408,23 @@ class CodoAcpTests(unittest.TestCase):
         self.assertTrue(ok, out)
         self.assertIn("terminal: ahoj kod 0", msgs[-1]["content"])
 
+    def test_terminal_closes_its_pipe(self):
+        # polecenie agenta (terminal/create) zostawiało otwarty stdout, jak tura agenta w #61
+        terms = []
+        real = cli._AcpTerminal.__init__
+
+        def init(term, *args, **kwargs):
+            real(term, *args, **kwargs)
+            terms.append(term)
+
+        with patch.object(cli._AcpTerminal, "__init__", init):
+            ok, out, _ = self._turn("terminal")
+        self.assertTrue(ok, out)
+        self.assertTrue(terms)
+        for term in terms:
+            self.assertTrue(term.done.wait(10))
+            self.assertTrue(term.proc.stdout.closed)
+
     def test_plan_becomes_todo_list(self):
         self._turn("plan tekst")
         self.assertEqual([t["status"] for t in cli.SESSION["todos"]], ["completed", "in_progress"])
