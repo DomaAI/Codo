@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`codo version --json`** prints the version, Python version, platform, frozen flag and API URL as one JSON object for scripts and bug reports (#68).
 - **`codo status --json`** reports the version, folder, model, account kind and detected agents for scripts.
 - **Commands that ACP agents run close their output pipe.** Each `terminal/create` from an ACP agent (goose, OpenCode, Qwen Code and others) left the command's output pipe open after it finished, the same leak as #61 on a different path.
 - **Offline is noticed right after start.** For the first 20 seconds of every Codo process the network check returned a cached "online" on systems whose monotonic clock starts with the process (macOS), so `CODO_OFFLINE` and a real lost connection were ignored and the turn waited for a timeout instead of moving to a local model (#60).
