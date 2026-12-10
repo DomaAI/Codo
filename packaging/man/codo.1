@@ -93,8 +93,11 @@ sets which of them take over when a plan runs out.
 Connected API accounts; a model of an account is written as
 .IR @account/model .
 .TP
-.B codo status
+.BR "codo status " [ \-\-json ]
 Account, directory, model and version.
+.B \-\-json
+prints the version, working directory, selected model (or null for the server default),
+account kind and detected agent IDs as one JSON object.
 .SH SETTINGS
 .TP
 .BI "codo model " [id]
