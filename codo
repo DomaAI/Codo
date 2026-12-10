@@ -13760,7 +13760,7 @@ _COMPLETION_SUBS = {
     "status": ("--json",),
     "version": ("--json",),
     "skill": ("use", "clear", "add", "remove"),
-    "skills": ("on", "off", "remove", "restore", "delete"),
+    "skills": ("on", "off", "remove", "restore", "delete", "--json"),
     "completion": ("bash", "zsh", "fish", "powershell", "nu"),
 }
 _COMPLETION_NAMES = ("codo", "domaai", "doma")
@@ -33063,6 +33063,9 @@ def main() -> int:
         return cmd_agents(as_json=True)
     if as_json and args == ["status"]:
         print_status_json(model)
+        return 0
+    if as_json and args == ["skills"]:
+        print(json.dumps(skills_list(), ensure_ascii=False))
         return 0
     model = current_model(model)
     if _ensure_codo_command() and _tty():

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`codo skills --json`** prints installed skills as a JSON array for scripts and CI checks (#69).
+
 ## 0.35.0
 
 - **Answers stream live.** You see the model's answer as it is written instead of waiting for the whole step. The connection gets a keep-alive every 10 seconds, so a model that thinks for minutes no longer looks frozen or times out. With an older server Codo falls back to the previous way on its own.
