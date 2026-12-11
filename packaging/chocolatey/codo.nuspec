@@ -3,7 +3,7 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>codo</id>
-    <version>0.35.2</version>
+    <version>0.35.3</version>
     <title>Codo</title>
     <authors>DomaAI</authors>
     <owners>DomaAI</owners>
