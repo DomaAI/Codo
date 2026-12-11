@@ -4,6 +4,10 @@
 
 - **`codo skills --json`** prints installed skills as a JSON array for scripts and CI checks (#69).
 
+## 0.35.1
+
+- **Signed Windows downloads.** `codo.exe` and the Windows installer are now digitally signed (MADD Marcin Kisieliński, Azure Artifact Signing), so Windows SmartScreen no longer shows an "unknown publisher" warning for them. The macOS and Linux builds are unchanged.
+
 ## 0.35.0
 
 - **Answers stream live.** You see the model's answer as it is written instead of waiting for the whole step. The connection gets a keep-alive every 10 seconds, so a model that thinks for minutes no longer looks frozen or times out. With an older server Codo falls back to the previous way on its own.
