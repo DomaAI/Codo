@@ -1225,6 +1225,7 @@ def model_env(root: Path) -> dict:
     home = root / "home"
     cfg = home / ".config" / "doma"
     cfg.mkdir(parents=True)
+    (cfg / "account.json").write_text(json.dumps({"email": "test@example.com", "plan": "free"}), encoding="utf-8")   # Codo wymaga konta DomaAI
     (cfg / "konta.json").write_text(json.dumps({"konta": {"atrapa": {
         "base_url": f"http://127.0.0.1:{srv.server_address[1]}/v1", "api_key": "sk-test", "name": "Atrapa",
         "model": "atrapa-1"}}, "aktywne": "atrapa"}), encoding="utf-8")

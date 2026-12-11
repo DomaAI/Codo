@@ -112,6 +112,7 @@ def test_login_menu_aliasy_i_powrot_do_domaai(konfig, monkeypatch):
     assert cli.login_menu("domaai") == 0
     assert cli.provider() == "domaai"
     monkeypatch.setattr(cli, "login_maddlabs_key", lambda: 7)
+    monkeypatch.setattr(cli, "domaai_konto", lambda: True)
     assert cli.login_menu("api") == 7
     assert "/login" in cli._SLASH
 
