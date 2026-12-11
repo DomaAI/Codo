@@ -49,7 +49,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.34.0"
+VERSION = "0.34.1"
 APP_NAME = "Codo"
 PROJECT_NOTES = "Codo.md"        # pamięć projektu; DOMAAI.md czytany dla zgodności
 DEFAULT_API_URL = "https://bymadd.pl"
@@ -327,10 +327,12 @@ def _read_terminal_key(fd: int) -> str:
 
 
 def _choose_yes_no(remember: bool = False) -> int:
-    """0: nie, 1: tak jednorazowo, 2: tak i zapamiętaj."""
+    """0: nie, 1: tak jednorazowo, 2: tak i zapamiętaj, 3: tak i tryb auto (bez dalszych pytań)."""
     if not (_tty() and sys.stdin.isatty()) or IS_WIN or os.environ.get("TERM") == "dumb":
         try:
-            answer = input("  [t/N" + ("/z" if remember else "") + "] ").strip().lower()
+            answer = input("  [t/N" + ("/z" if remember else "") + "/a] ").strip().lower()
+            if answer in ("a", "auto"):
+                return 3
             return 2 if remember and answer in ("2", "p", "z", "zapamiętaj") else int(answer in ("1", "t", "tak", "y", "yes"))
         except EOFError:
             return 0
@@ -342,6 +344,8 @@ def _choose_yes_no(remember: bool = False) -> int:
     if remember:
         options.append((2, _L("2. Tak, zapamiętaj zgodę na tę czynność w tym folderze (p)")))
     options.append((0, _Lf('{0}. Nie, podam inne wskazówki (Esc)', len(options) + 1)))
+    # na końcu: „3” z przyzwyczajenia dalej znaczy „Nie” (do 0.34.0 to była ostatnia opcja)
+    options.append((3, _Lf('{0}. Tak, i włącz tryb auto: nie pytaj więcej (a)', len(options) + 1)))
     selected = 0
     drawn = False
     try:
@@ -362,7 +366,8 @@ def _choose_yes_no(remember: bool = False) -> int:
             ch = _read_terminal_key(fd)
             if ch in ("\r", "\n"):
                 return options[selected][0]
-            if ch in ("1", "2", "3") and int(ch) <= len(options): return options[int(ch) - 1][0]
+            if ch in ("1", "2", "3", "4") and int(ch) <= len(options): return options[int(ch) - 1][0]
+            if ch.lower() == "a": return 3
             if ch.lower() in ("t", "y"): return 1
             if remember and ch.lower() in ("z", "p"): return 2
             if ch.lower() == "n" or ch in ("\x1b", "\x03", "\x04", ""): return 0
@@ -382,7 +387,13 @@ def _terminal_text(value: str) -> str:
     return re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", value)
 
 
-def confirm_action(question: str, detail: str = "", scope: object = None, *, reason: str = "") -> bool:
+def confirm_action(question: str, detail: str = "", scope: object = None, *, reason: str = "",
+                   zawsze_pytaj: bool = False) -> bool:
+    """zawsze_pytaj: akcja ze skutkiem poza komputerem (wiadomość do kogoś, Google): pyta także w trybie auto."""
+    if SESSION.get("tryb_auto") and not zawsze_pytaj:
+        # 10.12.2026: tryb auto (shift+tab, /auto, --yes, „Tak, i włącz tryb auto”) do 0.34.0 działał tylko
+        # w części narzędzi: terminal, pliki poza folderem, podgląd strony i agenci ACP pytali dalej.
+        return True
     if LIVE.can_ask():
         return _confirm_action(question, detail, scope, reason=reason)
     with LIVE.paused():
@@ -460,6 +471,11 @@ def _confirm_action(question: str, detail: str = "", scope: object = None, *, re
         choice = LIVE.ask(question, detail, reason, remember=key is not None)
     else:
         choice = _confirm_classic(question, detail, reason, key is not None)
+    if choice == 3:
+        # „Tak, i włącz tryb auto”: do końca sesji i w następnych (/manual albo shift+tab wraca do pytania)
+        _ustaw_tryb_zgod("auto")
+        print(dim(_L("  Tryb auto włączony: nie pytam więcej o zgodę. /manual przywraca pytanie.")))
+        return True
     if choice == 2 and key is not None:
         remembered.append(key)
         settings["approved_actions"] = remembered
@@ -550,24 +566,38 @@ _RETRY_STATUSES = (429, 502, 503)
 
 def _http(method: str, path: str, *, token: str | None = None,
           json_body: dict | None = None, form: dict | None = None,
-          timeout: int = 240, retries: int = 2) -> dict:
+          timeout: int = 240, retries: int = 2, fresh_token=None) -> dict:
     """Żądanie do API z ponawianiem przy chwilowych błędach (sieć, 429/502/503).
-    Timeout odczytu NIE jest ponawiany (żądanie mogło już zostać wykonane)."""
+    Timeout odczytu NIE jest ponawiany (żądanie mogło już zostać wykonane).
+    `fresh_token` (funkcja) daje token do ponowień. 11.12.2026: token urządzenia
+    żyje 3 min, a ponowienia po 502 szły ze starym i kończyły długą turę błędem „Token wygasł”."""
     import socket
     import time as _time
     attempt = 0
     while True:
+        why = ""
         try:
-            return _http_once(method, path, token=token, json_body=json_body,
-                              form=form, timeout=timeout)
+            return _http_once(method, path, token=fresh_token() if attempt and fresh_token else token,
+                              json_body=json_body, form=form, timeout=timeout)
         except ApiError as e:
             if e.status not in _RETRY_STATUSES or attempt >= retries:
                 raise
+            why = _Lf("serwer odpowiedział {0}", e.status)
+            if e.status == 502 and isinstance(e.detail, str) and e.detail:
+                why = _terminal_text(e.detail).rstrip(" .")
         except urllib.error.URLError as e:
             if isinstance(e.reason, (socket.timeout, TimeoutError)) or attempt >= retries:
                 raise
+            why = _L("brak połączenia z serwerem")
         attempt += 1
-        _time.sleep(min(2 ** attempt, 8))
+        wait = min(2 ** attempt, 8)
+        # 11.12.2026 (user: „ma pokazywać, gdzie jest i co robi”): ponowienia były niewidoczne,
+        # pasek przez kwadrans stał na „Analizuję wynik”.
+        try:
+            LIVE.status(None, _Lf("{0} · ponawiam ({1}/{2})", why, attempt, retries))
+        except NameError:
+            pass
+        _time.sleep(wait)
 
 
 def _http_once(method: str, path: str, *, token: str | None = None,
@@ -1334,6 +1364,7 @@ class _Live:
         self.preview = ""        # podgląd strumieniowanej odpowiedzi (bez commita)
         self.busy = False
         self.t0 = 0.0
+        self.step_t0 = 0.0       # od kiedy czekamy na odpowiedź modelu w tym kroku (0 = nie czekamy)
         self.label = ""
         self.detail = ""
         self.tool = ""           # aktualnie wykonywane narzędzie (nagłówek)
@@ -1429,6 +1460,10 @@ class _Live:
         # Nazwa narzędzia stoi już wiersz wyżej, więc nie powtarzamy jej w liczniku.
         label = _L("Pracuję") if self.tool else (self.label or _L("Myślę"))
         stats = [_duration(_time.monotonic() - self.t0)]
+        if self.step_t0 and not self.tool:
+            waited = _time.monotonic() - self.step_t0
+            if waited >= 3:
+                stats.append(_Lf("model odpowiada od {0}", _duration(waited)))
         steps = SESSION.get("turn_steps", 0)
         if steps:
             stats.append(_kroki(steps))
@@ -1666,6 +1701,7 @@ class _Live:
             self.busy = True
             self.t0 = SESSION.get("turn_started") or _time.monotonic()
             self.label, self.detail, self.tool, self.tokens = label, "", "", 0
+            self.step_t0 = 0.0
             self.tool_detail, self.thought = "", 0.0
             self.interactive = bool(SESSION.get("interactive") if interactive is None else interactive) \
                 and self.keyboard()
@@ -1775,8 +1811,10 @@ class _Live:
         pick = None
         if key in ("\r", "\n"):
             pick = opts[d["sel"]][0]
-        elif key in ("1", "2", "3") and int(key) <= len(opts):
+        elif key in ("1", "2", "3", "4") and int(key) <= len(opts):
             pick = opts[int(key) - 1][0]
+        elif key.lower() == "a" and any(v == 3 for v, _ in opts):
+            pick = 3
         elif key.lower() in ("t", "y"):
             pick = 1
         elif d["remember"] and key.lower() in ("z", "p"):
@@ -1793,11 +1831,12 @@ class _Live:
         self.dirty = True
 
     def ask(self, question: str, detail: str = "", reason: str = "", remember: bool = False) -> int:
-        """0: nie, 1: tak jednorazowo, 2: tak i zapamiętaj (jak _choose_yes_no)."""
+        """0: nie, 1: tak jednorazowo, 2: tak i zapamiętaj, 3: tak i tryb auto (jak _choose_yes_no)."""
         options = [(1, _L("1. Tak, jednorazowo"))]
         if remember:
             options.append((2, _L("2. Tak, i nie pytaj więcej o to w tym folderze")))
         options.append((0, _Lf('{0}. Nie, podam inne wskazówki', len(options) + 1)))
+        options.append((3, _Lf('{0}. Tak, i włącz tryb auto: nie pytaj więcej (a)', len(options) + 1)))
         done = threading.Event()
         with self.lock:
             self.dialog = {"question": question, "detail": detail, "reason": reason,
@@ -1812,6 +1851,8 @@ class _Live:
                 if not (self.thread and self.thread.is_alive()):
                     break
             value = self.dialog["value"] if done.is_set() else 0
+            if self.dialog.get("zdalnie") and value == 3:
+                value = 1   # telefon nie włącza trybu auto w terminalu: polecenia z telefonu zawsze pytają
             if self.dialog.get("zdalnie"):
                 print(dim("  ⎿  ") + cyan(_L("Odpowiedź z telefonu: ")) + (_L("tak") if value else _L("nie")))
             return value
@@ -2257,9 +2298,44 @@ def _interrupt_main() -> None:
 
 
 def _cycle_mode() -> None:
-    global _INPUT_MODE
     modes = ("ask", "auto", "read")
-    _INPUT_MODE = modes[(modes.index(_INPUT_MODE) + 1) % len(modes)] if _INPUT_MODE in modes else "ask"
+    _ustaw_tryb_zgod(modes[(modes.index(_INPUT_MODE) + 1) % len(modes)] if _INPUT_MODE in modes else "ask")
+
+
+_TRYB_ALIASY = {"pytaj": "ask", "manual": "ask", "manualny": "ask", "reczny": "ask", "ręczny": "ask",
+                "odczyt": "read", "tak": "auto", "yes": "auto"}
+
+
+def _ustaw_tryb_zgod(mode: str, zapisz: bool = True) -> None:
+    """Tryb zgód w terminalu: ask (pytaj), auto (bez pytań), read (tylko odczyt).
+    ask i auto zostają w ustawieniach (klucz „tryb”) i obowiązują w następnej sesji codo."""
+    global _INPUT_MODE
+    _INPUT_MODE = mode
+    SESSION["tryb_auto"] = mode == "auto"
+    if zapisz and mode in ("ask", "auto") and not SESSION.get("app"):
+        st = load_settings()
+        if st.get("tryb") != mode:
+            st["tryb"] = mode
+            save_settings(st)
+
+
+def cmd_tryb(arg: str | None) -> int:
+    """codo mode [auto|manual]: bez argumentu pokazuje tryb, z argumentem zapisuje go na stałe."""
+    if not arg:
+        now = load_settings().get("tryb") if load_settings().get("tryb") in ("ask", "auto") else "ask"
+        print(_L("Tryb zgód: ") + (yellow(_L("auto (bez pytań)")) if now == "auto" else _L("manual (pyta o zgodę)")))
+        print(dim(_L("  Zmiana: codo mode auto | codo mode manual (w sesji: /auto, /manual, shift+tab)")))
+        return 0
+    mode = _TRYB_ALIASY.get(arg.lower(), arg.lower())
+    if mode not in ("ask", "auto"):
+        print(red(_L("✗ Użyj: codo mode auto albo codo mode manual")))
+        return 2
+    st = load_settings()
+    st["tryb"] = mode
+    save_settings(st)
+    print(green("✓ ") + (_L("Tryb auto: Codo nie pyta o zgodę na komendy, instalacje i zmiany.") if mode == "auto"
+                         else _L("Tryb manual: Codo pyta o zgodę przed komendami i zmianami.")))
+    return 0
 
 
 def _history_items() -> list:
@@ -3981,21 +4057,36 @@ def api_call(creds: dict | None, path: str, body: dict, *, method: str = "POST")
     dev_tok = device_access_token()
     if dev_tok is not None:
         try:
-            return _http(method, path, token=dev_tok, json_body=None if method == "GET" else body)
+            return _http(method, path, token=dev_tok, fresh_token=device_access_token,
+                         json_body=None if method == "GET" else body, timeout=_path_timeout(path), retries=_path_retries(path))
         except ApiError as e:
             if e.status == 401:  # token 3-min właśnie wygasł → mint i ponów
                 return _http(method, path, token=device_access_token(force=True),
-                             json_body=None if method == "GET" else body)
+                             json_body=None if method == "GET" else body, timeout=_path_timeout(path), retries=_path_retries(path))
             raise
     if not creds:
         raise ApiError(401, _L("To urządzenie nie jest zalogowane. Uruchom: codo login"))
     try:
-        return _http(method, path, token=creds["access_token"], json_body=None if method == "GET" else body)
+        return _http(method, path, token=creds["access_token"], json_body=None if method == "GET" else body,
+                     timeout=_path_timeout(path), retries=_path_retries(path))
     except ApiError as e:
         if e.status == 401:
             creds = refresh(creds)
-            return _http(method, path, token=creds["access_token"], json_body=None if method == "GET" else body)
+            return _http(method, path, token=creds["access_token"], json_body=None if method == "GET" else body,
+                         timeout=_path_timeout(path), retries=_path_retries(path))
         raise
+
+
+def _path_timeout(path: str) -> int:
+    """Krok agenta czeka na model dłużej: duże modele (Fable 5.2) myślą po kilka minut,
+    a serwer daje im do 9 min. Reszta API zostaje przy 240 s."""
+    return 600 if path == "/cli/agent/step" else 240
+
+
+def _path_retries(path: str) -> int:
+    """Krok agenta ponawiamy raz: serwer i tak czeka na model do 9 min, więc dwa ponowienia
+    to pół godziny przed oknem. Reszta API zostaje przy 2."""
+    return 1 if path == "/cli/agent/step" else 2
 
 
 def _provider_label() -> str:
@@ -11633,12 +11724,21 @@ _THINKING_LABELS = ("Myślę", "Analizuję", "Układam plan", "Kombinuję", "Roz
                     "Składam odpowiedź", "Sprawdzam tropy", "Łączę fakty")
 
 
+def _model_wait_detail(model, step: int, last_tool: str = "") -> str:
+    name = str(model or SESSION.get("model") or "")
+    name = name.split("/", 1)[-1] if name else ""
+    parts = ([name] if name else []) + [_Lf("krok {0}", step + 1)]
+    if last_tool:
+        parts.append(_L("po: ") + _terminal_text(last_tool)[:70])
+    return " · ".join(parts)
+
+
 def _thinking_label(step: int, last_tool: str = "") -> str:
     import random
     if step == 0:
         return random.choice(_THINKING_LABELS[:5])
     if last_tool:
-        return _L("Analizuję wynik: ") + last_tool
+        return _L("Czekam na model")
     return random.choice(_THINKING_LABELS)
 
 
@@ -11744,7 +11844,11 @@ def _agent_turn(creds: dict, messages: list, model: str | None, auto_yes: bool,
             body["model"] = model
         if provider() == "domaai" and not endpoint_model(model) and current_effort() != "medium":
             body["effort"] = current_effort()
-        LIVE.status(_thinking_label(_step, SESSION.get("last_tool", "")), "")
+        # 11.12.2026: pasek mówi, na co czeka (model, numer kroku, po czym), a licznik kroku rośnie osobno
+        LIVE.status(_thinking_label(_step, SESSION.get("last_tool", "")),
+                    _model_wait_detail(model, _step, SESSION.get("last_tool", "")))
+        import time as _tm
+        LIVE.step_t0 = _tm.monotonic()
         img_budget = None
         if provider() == "domaai" and not endpoint_model(model):
             img_budget = 290_000 - sum(_content_len(m) for m in messages)   # serwer liczy znaki treści (300 tys.)
@@ -11773,6 +11877,8 @@ def _agent_turn(creds: dict, messages: list, model: str | None, auto_yes: bool,
             _vision_detach(messages)
             raise
         _vision_detach(messages)
+        LIVE.step_t0 = 0.0
+        LIVE.status(None, "")
         spent = int(resp.get("credits_spent") or 0)
         spent_total += spent
         SESSION["spent"] += spent
@@ -13354,7 +13460,7 @@ HELP_TEXT = """\
                                (cat błąd.log | codo -p "wyjaśnij"; bez --yes nic nie uruchamia)
   codo work "cel"              maraton: samodzielna praca do skutku, nawet godzinami i dniami
     --bg --yes                 w tle (przeżywa zamknięcie terminala), --resume wznawia
-    --budget KR --hours H      twarde limity (domyślnie 3000 kr i 24 h; --days D)
+    --hours H --days D         limit czasu (domyślnie bez; po limicie planu czeka i pracuje dalej)
   codo work status|log -f|stop stan, dziennik na żywo, zatrzymanie
   codo work add "cel"          kolejka celów robionych po kolei
   codo serve [--yes]           mostek: zarządzaj tym folderem z czatu na madd.im/czat
@@ -13380,6 +13486,7 @@ HELP_TEXT = """\
 
 {h_ustaw}
   codo model [ID]              wybór modelu SI (bez ID = lista dostępnych)
+  codo mode auto|manual        tryb zgód: auto bez pytań, manual pyta (w sesji /auto, /manual)
   codo link | unlink           stałe połączenie folderu (autostart mostka)
   codo update                  aktualizacja do najnowszej wersji
   codo version [--json]        wersja, Python, platforma, API
@@ -13396,7 +13503,7 @@ HELP_TEXT = """\
 
 {h_repl}
   /help /commands /effort /resume /compact /init /todos /model /skill /skills /undo /diff /files /plan /pwd /cost
-  /clear /status /yes /work /zespol /konta /agenci /exit
+  /clear /status /auto /manual /work /zespol /konta /agenci /exit
   @ścieżka dołącza plik lub folder (Tab podpowiada) · !polecenie uruchamia komendę od razu
   Własne komendy: .codo/commands/NAZWA.md w projekcie albo ~/.config/doma/commands/NAZWA.md
   Wiele linii: zakończ linię znakiem \\ albo otocz tekst trzema cudzysłowami \"\"\".
@@ -13425,7 +13532,7 @@ _COMPLETION_CMDS = (
     ("ui", "Codo window in the browser"), ("host", "Always-on agents and messengers"),
     ("mcp", "Codo tools over MCP"), ("accounts", "Connected API accounts"),
     ("agents", "Coding agents found on this computer"), ("company", "Company settings"),
-    ("model", "Choose the AI model"), ("lang", "Interface language"),
+    ("model", "Choose the AI model"), ("mode", "Approval mode: auto or manual"), ("lang", "Interface language"),
     ("link", "Permanent folder connection"), ("unlink", "Remove the folder connection"),
     ("skill", "Use a skill"), ("skills", "Manage skills"), ("update", "Update to the latest version"),
     ("doctor", "Diagnose connection, account, PATH"), ("version", "Show the version"),
@@ -13436,6 +13543,7 @@ _COMPLETION_SUBS = {
     "team": ("run", "status", "log", "stop", "resume", "apply", "clean", "plan", "merge"),
     "login": ("domaai", "maddlabs", "agent", "endpoint", *(p[0] for p in _ENDPOINT_PRESETS)),
     "lang": ("pl", "en"),
+    "mode": ("auto", "manual"),
     "update": ("--auto", "--force"),
     "agents": ("on", "off", "fallback", "acp", "--json"),
     "doctor": ("--json",),
@@ -16381,7 +16489,11 @@ def app_server(creds: dict | None, model: str | None) -> int:
         def one(brain):
             if chat:
                 return bool(agent_turn(creds, messages, brain, False, tools=[], mode="read"))
-            return bool(agent_turn(creds, messages, brain, turn_mode == "auto", mode=turn_mode))
+            SESSION["tryb_auto"] = turn_mode == "auto"
+            try:
+                return bool(agent_turn(creds, messages, brain, turn_mode == "auto", mode=turn_mode))
+            finally:
+                SESSION["tryb_auto"] = False
         pin_prev, pin = SESSION.get("force_provider"), _team_brain_provider(brain) if brain else ""
         try:
             # 21.11.2026: „pracuję” dopiero wewnątrz try. Stop to SIGINT dla tego procesu: przerwanie, które
@@ -17378,7 +17490,7 @@ def google_wywolaj(narzedzie: str, args: dict, ask=None) -> str:
         r = api_call(load_creds(), "/cli/google/narzedzie", body)
         if r.get("bramka"):
             pytanie = str(r["bramka"])
-            zgoda = (ask or (lambda q: confirm_action(_L("Google: zgoda na akcję"), q, reason=_L("skutek poza Codo"))))(pytanie)
+            zgoda = (ask or (lambda q: confirm_action(_L("Google: zgoda na akcję"), q, reason=_L("skutek poza Codo"), zawsze_pytaj=True)))(pytanie)
             if not zgoda:
                 return _L("User NIE zgodził się na tę akcję. Nic nie zostało wysłane ani zmienione; zapytaj, co zmienić.")
             r = api_call(load_creds(), "/cli/google/narzedzie", {**body, "zgoda": True})
@@ -17507,7 +17619,7 @@ def t_dysk(args: dict, ask=None) -> str:
             cel_dir = _dysk_sciezka(root, str(args.get("folder") or ""))
             cel = cel_dir / zrodlo.name
             pytanie = _Lf("Skopiować {0} na Dysk Google ({1})?", zrodlo.name, cel.relative_to(root).as_posix())
-            if not (ask or (lambda q: confirm_action(_L("Dysk Google"), q)))(pytanie):
+            if not (ask or (lambda q: confirm_action(_L("Dysk Google"), q, zawsze_pytaj=True)))(pytanie):
                 return _L("User nie zgodził się na zapis na Dysku.")
             cel_dir.mkdir(parents=True, exist_ok=True)
             __import__('shutil').copy2(zrodlo, cel)
@@ -17593,7 +17705,7 @@ def konektor_wywolaj(narzedzie: str, args: dict, ask=None) -> str:
         r = api_call(load_creds(), "/cli/konektory/narzedzie", body)
         if r.get("bramka"):
             pytanie = str(r["bramka"])
-            zgoda = (ask or (lambda q: confirm_action(_L("Zgoda na akcję w usłudze"), q, reason=_L("skutek poza Codo"))))(pytanie)
+            zgoda = (ask or (lambda q: confirm_action(_L("Zgoda na akcję w usłudze"), q, reason=_L("skutek poza Codo"), zawsze_pytaj=True)))(pytanie)
             if not zgoda:
                 return _L("User NIE zgodził się na tę akcję. Nic nie zostało wysłane ani zmienione; zapytaj, co zmienić.")
             r = api_call(load_creds(), "/cli/konektory/narzedzie", {**body, "zgoda": True})
@@ -17991,7 +18103,7 @@ def _imsg_wyslij(czat: str, do: str, tekst: str, ask=None) -> str:
         return _L("iMessage działa tylko na Macu.")
     cel = czat or do
     pytanie = _Lf("Wysłać wiadomość do {0}?", cel) + "\n\n" + tekst[:1500]
-    zgoda = (ask or (lambda q: confirm_action(_L("Wysłać iMessage?"), q, reason=_L("wiadomość do innej osoby"))))(pytanie)
+    zgoda = (ask or (lambda q: confirm_action(_L("Wysłać iMessage?"), q, reason=_L("wiadomość do innej osoby"), zawsze_pytaj=True)))(pytanie)
     if not zgoda:
         return _L("User NIE zgodził się na wysłanie. Nic nie poszło.")
     if czat:
@@ -20034,7 +20146,7 @@ _TEAM_LEAD_TOOLS = {"team_finish", "team_member_add", "team_task_edit", "team_as
 _TEAM_DEAD = ("failed", "over_budget", "stopped")
 _TEAM_FORWARD = ("assistant", "tool_start", "tool", "edit", "turn_start", "turn_end", "info", "error",
                  "subagents", "fallback")
-_TEAM_POLICY = {"parallel": 3, "budget_kr": 3000, "hours": 4, "mode": "ask", "review": "none", "merge": "on_done",
+_TEAM_POLICY = {"parallel": 3, "budget_kr": 0, "hours": 0, "mode": "ask", "review": "none", "merge": "on_done",
                 "approve_merge": "final", "approve_plan": False, "check": "", "setup": "", "member_turn_minutes": 30,
                 "members_create_tasks": True, "background": True, "check_timeout": 15}
 
@@ -25198,9 +25310,10 @@ def _effort_dialog() -> tuple | None:
                     bar += dim("─")
             budget = int(load_settings().get("work_budget") or _WORK_BUDGET_DEFAULT)
             hours = float(load_settings().get("work_hours") or _WORK_HOURS_DEFAULT)
+            limits = _work_limits_label(budget, hours)
             body = [(_L("prowadzi każde zadanie do skutku: odcinki, dziennik, ponawianie") if maraton
                      else _L("zadanie kończy się po jednej turze agenta")),
-                    f"limity: {budget} kr · {_hours_label(hours)} · w tle: codo work --bg"]
+                    _L("limity: ") + limits + " · " + _L("w tle: codo work --bg")]
             inner = min(cols - left - 6, max(len(b) for b in body) + 2)
             head = " Maraton " + (_L("wł.") if maraton else _L("wył.")) + " "
             frame = green if maraton else dim
@@ -25290,8 +25403,12 @@ def _effort_system(messages: list) -> None:
 _WORK_DIR = ".doma/work"
 _DONE_MARK = "PRACA ZAKOŃCZONA"
 _BLOCK_MARK = "PRACA ZABLOKOWANA"
-_WORK_BUDGET_DEFAULT = 3000      # kr; twardy limit wydatku maratonu (zmiana: --budget)
-_WORK_HOURS_DEFAULT = 24.0       # h; twardy limit czasu (zmiana: --hours / --days)
+# 11.12.2026 (user: „zadania mogą trwać 24 h+”, „nie ma już kredytów, są limity”): domyślnie bez
+# limitu czasu i budżetu w kredytach; po limicie planu praca czeka na jego odnowienie. --budget i --hours
+# zostają jako świadomie ustawione limity.
+_WORK_BUDGET_DEFAULT = 0         # kr; 0 = bez limitu (zmiana: --budget)
+_WORK_HOURS_DEFAULT = 0.0        # h; 0 = bez limitu (zmiana: --hours / --days)
+_PLAN_WAIT_MAX = 1800            # s; najdłuższa przerwa między próbami po limicie planu
 _WORK_HOURS_MAX = 24.0 * 14
 _STALL_LIMIT = 3                 # tyle odcinków bez postępu = utknął
 
@@ -25412,6 +25529,12 @@ def _work_running():
     return None
 
 
+def _work_limits_label(budget: int, hours: float) -> str:
+    parts = [_Lf('{0} kr', budget) if budget else _L("bez limitu kredytów"),
+             _hours_label(hours) if hours else _L("bez limitu czasu")]
+    return " · ".join(parts)
+
+
 def marathon(creds: dict, goal: str, model: str | None, auto_yes: bool, resume: bool = False,
              mode: str = "ask", budget: int | None = None, hours: float | None = None) -> int:
     """Długa, samodzielna praca: odcinki z planem, streszczenie między odcinkami, ponawianie po
@@ -25425,7 +25548,8 @@ def marathon(creds: dict, goal: str, model: str | None, auto_yes: bool, resume: 
         return 1
     settings = load_settings()
     budget = int(budget or settings.get("work_budget") or _WORK_BUDGET_DEFAULT)
-    hours = min(_WORK_HOURS_MAX, float(hours or settings.get("work_hours") or _WORK_HOURS_DEFAULT))
+    hours = float(hours or settings.get("work_hours") or _WORK_HOURS_DEFAULT)
+    hours = min(_WORK_HOURS_MAX, hours) if hours else 0.0
     prev = _wjson("stan.json", {}) if resume else {}
     if resume and not goal:
         goal = (prev or {}).get("goal") or ((_plan_load() or {}).get("goal")) or ""
@@ -25451,7 +25575,7 @@ def marathon(creds: dict, goal: str, model: str | None, auto_yes: bool, resume: 
     _wsave("stan.json", state)
     if not resume:
         _journal(f"START · cel: {goal}")
-    t_end = time.monotonic() + hours * 3600
+    t_end = time.monotonic() + hours * 3600 if hours else None
     spent0 = SESSION["spent"]
 
     def on_term(*_):
@@ -25464,7 +25588,7 @@ def marathon(creds: dict, goal: str, model: str | None, auto_yes: bool, resume: 
             old_term = None
     print(bold(_Lf('codo work {0} · maraton', VERSION)) + dim(f" · {_cwd_label(50)}"))
     print(dim(f"  Cel: {goal[:200]}"))
-    print(dim(_Lf('  Limity: {0} kr · {1} · wysiłek {2}', budget, _hours_label(hours), _EFFORT_PL[current_effort()])
+    print(dim(_Lf('  Limity: {0} · wysiłek {1}', _work_limits_label(budget, hours), _EFFORT_PL[current_effort()])
               + (_L(" · pełna autonomia (--yes)") if auto_yes else _L(" · komendy pytają o zgodę"))))
     plan = _plan_load()
     if resume and plan:
@@ -25483,18 +25607,20 @@ def marathon(creds: dict, goal: str, model: str | None, auto_yes: bool, resume: 
                 status = "zatrzymana"
                 break
             used = state["spent"] + (SESSION["spent"] - spent0)
-            if used >= budget:
+            if budget and used >= budget:
                 status = "budżet"
                 break
-            if time.monotonic() >= t_end:
+            if t_end is not None and time.monotonic() >= t_end:
                 status = "czas"
                 break
             before = _work_fingerprint()
             steps_before = SESSION["steps"]
             state["segments"] += 1
-            print(dim(_Lf('\n  ── odcinek {0} · {1}/{2} kr ──', state['segments'], used, budget)))
+            print(dim(_Lf('\n  ── odcinek {0} · {1}/{2} kr ──', state['segments'], used, budget) if budget
+                      else _Lf('\n  ── odcinek {0} ──', state['segments'])))
             # Budżet sprawdzany po każdym kroku, nie tylko między odcinkami (odcinek to do 400 kroków).
-            SESSION["spend_cap"] = SESSION["spent"] + (budget - used)
+            if budget:
+                SESSION["spend_cap"] = SESSION["spent"] + (budget - used)
             try:
                 ok = agent_turn(creds, messages, model, auto_yes, tools=WORK_TOOLS,
                                 max_steps=_EFFORT_STEPS.get(current_effort(), 100),
@@ -25507,9 +25633,24 @@ def marathon(creds: dict, goal: str, model: str | None, auto_yes: bool, resume: 
             state["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
             _wsave("stan.json", state)
             err = SESSION.get("turn_error")
-            if err in (401, 402, 403):
-                status = {401: "wylogowane", 402: "brak kredytów", 403: "brak dostępu"}[err]
+            if err in (401, 403):
+                status = {401: "wylogowane", 403: "brak dostępu"}[err]
                 break
+            if err == 402 and not ok:
+                # Limit planu (okno 5 h, doba, tydzień albo budżet miesiąca): czekamy na odnowienie
+                # i jedziemy dalej tym samym kontekstem. Do 0.34.0 maraton kończył się „brak kredytów”.
+                wait = min(_PLAN_WAIT_MAX, max(300, backoff))
+                print(yellow(_Lf('  Limit planu wyczerpany. Czekam na odnowienie, następna próba za {0}.', _duration(wait))))
+                _journal(f"Limit planu, ponowienie za {wait} s")
+                state["status"] = "czeka na limit"
+                _wsave("stan.json", state)
+                deadline = time.monotonic() + wait
+                while time.monotonic() < deadline and not _wpath("stop").exists():
+                    time.sleep(min(5, max(0.1, deadline - time.monotonic())))
+                state["status"] = "running"
+                backoff = min(wait * 2, _PLAN_WAIT_MAX)
+                state["segments"] -= 1
+                continue
             if err in (400, 413, 422) and not ok:
                 # Żądanie, które się nie uda niezależnie od czekania (za duża historia, zepsute pary
                 # wywołań): świeży kontekst ze streszczenia. Do 0.28.0 ponawiane z czekaniem przez 24 h.
@@ -25588,12 +25729,11 @@ def marathon(creds: dict, goal: str, model: str | None, auto_yes: bool, resume: 
     if plan:
         print(dim("\n" + _plan_render(plan)))
     color = green if state["status"] == "zakończona" else yellow
-    print(color(_Lf('\n  Praca {0}', state['status'])) + dim(_Lf(' · {0} odcinków · {1} kroków · {2} kr', state['segments'], state['steps'], state['spent'])))
+    print(color(_Lf('\n  Praca {0}', state['status'])) + dim(_Lf(' · {0} odcinków · {1} kroków', state['segments'], state['steps'])))
     hints = {"budżet": f"Limit {budget} kr wyczerpany. Dalej: codo work --resume --budget {budget * 2}",
-             "czas": "Limit czasu minął. Dalej: codo work --resume --hours 24",
+             "czas": f"Limit czasu minął. Dalej: codo work --resume (bez limitu) albo --hours {int(hours or 24) * 2}",
              "zatrzymana": "Wznów: codo work --resume",
-             "utknęła": "Brak postępu przez kilka odcinków. Zobacz: codo work log, potem codo work --resume",
-             "brak kredytów": "Doładuj kredyty i wznów: codo work --resume"}
+             "utknęła": "Brak postępu przez kilka odcinków. Zobacz: codo work log, potem codo work --resume"}
     if state["status"] in hints:
         print(dim("  " + hints[state["status"]]))
     _notify("Codo", f"Praca {state['status']}: {goal[:80]}")
@@ -25727,7 +25867,7 @@ def work_add(goal: str) -> int:
 # ── Tryb interaktywny ───────────────────────────────────────────────────────
 
 _SLASH = ("/help", "/commands", "/effort", "/resume", "/compact", "/init", "/todos", "/files", "/plan", "/pwd", "/mode", "/model",
-          "/skill", "/skills", "/undo", "/diff", "/cost", "/clear", "/status", "/env", "/rc", "/yes", "/work", "/zespol", "/login", "/konta", "/agenci", "/firma", "/lang", "/exit", "/quit")
+          "/skill", "/skills", "/undo", "/diff", "/cost", "/clear", "/status", "/env", "/rc", "/yes", "/auto", "/manual", "/work", "/zespol", "/login", "/konta", "/agenci", "/firma", "/lang", "/exit", "/quit")
 _CMD_ALIASES = {"/accounts": "/konta", "/agents": "/agenci", "/company": "/firma", "/language": "/lang", "/jezyk": "/lang", "/język": "/lang",
                 "/team": "/zespol", "/zespół": "/zespol"}
 
@@ -25814,7 +25954,7 @@ _SLASH_DESC = {
     "/plan": "zapisany plan pracy", "/pwd": "katalog roboczy", "/mode": "zmień tryb pracy",
     "/model": "wybierz model", "/skill": "umiejętności DomaAI", "/skills": "własne umiejętności agenta", "/undo": "cofnij ostatnią zmianę",
     "/diff": "ostatnie zmiany", "/cost": "zużycie w sesji", "/clear": "nowa rozmowa",
-    "/status": "konto, folder, model", "/yes": "przełącz pytaj/auto", "/work": "długie zadanie z planem",
+    "/status": "konto, folder, model", "/yes": "przełącz pytaj/auto", "/auto": "tryb auto: bez pytań o zgodę", "/manual": "tryb manual: pytaj o zgodę", "/work": "długie zadanie z planem",
     "/zespol": "zespół agentów: cel albo SZABLON cel",
     "/env": "co agent wie o systemie", "/resume": "wznów zapisaną rozmowę",
     "/compact": "streść rozmowę, zwolnij kontekst", "/init": "agent pisze Codo.md o projekcie",
@@ -26053,7 +26193,9 @@ def repl(creds: dict, model: str | None, auto_yes: bool) -> int:
 def _repl(creds: dict, model: str | None, auto_yes: bool) -> int:
     global _INPUT_MODE
     _setup_readline()
-    mode = "auto" if auto_yes else "ask"
+    zapisany = load_settings().get("tryb") == "auto"
+    mode = "auto" if auto_yes or zapisany else "ask"
+    _ustaw_tryb_zgod(mode, zapisz=False)
     SESSION["interactive"] = True
     messages: list = [system_message(SYSTEM_PROMPT)]
     start = SESSION.pop("start_resume", None)
@@ -26074,10 +26216,14 @@ def _repl(creds: dict, model: str | None, auto_yes: bool) -> int:
     if not start and shutil.get_terminal_size((80, 24)).columns > len(hint) + 24 and _convo_any():
         hint += "  ·  /resume wznawia"
     print(dim(hint))
+    if zapisany and not auto_yes:
+        print(yellow(_L("  ⏵⏵ tryb auto: nie pytam o zgodę")) + dim(_L(" · /manual przywraca pytanie")))
     LIVE.session_start()
     while True:
         try:
-            _INPUT_MODE = mode
+            # tryb mógł się zmienić w trakcie tury (shift+tab, „Tak, i włącz tryb auto”)
+            if _INPUT_MODE in ("ask", "auto", "read"):
+                mode = _INPUT_MODE
             queued = SESSION.get("queued", [])
             if queued:
                 task = queued.pop(0)
@@ -26217,24 +26363,28 @@ def _repl(creds: dict, model: str | None, auto_yes: bool) -> int:
             elif cmd == "/env":
                 panel(_L("Środowisko agenta"), [line[2:] if line.startswith("- ") else line
                                             for line in _env_context().strip().splitlines()[1:]])
-            elif cmd in ("/mode", "/yes"):
+            elif cmd in ("/mode", "/yes", "/tryb", "/auto", "/manual", "/reczny", "/ręczny"):
                 modes = ("ask", "auto", "read")
-                aliases = {"pytaj": "ask", "odczyt": "read"}
-                selected = aliases.get(arg.lower(), arg.lower())
-                if cmd == "/yes":
+                selected = _TRYB_ALIASY.get(arg.lower(), arg.lower())
+                if cmd == "/auto":
+                    mode = "auto"
+                elif cmd in ("/manual", "/reczny", "/ręczny"):
+                    mode = "ask"
+                elif cmd == "/yes":
                     mode = "ask" if mode == "auto" else "auto"
                 elif not arg:
                     mode = modes[(modes.index(mode) + 1) % len(modes)]
                 elif selected in modes:
                     mode = selected
                 else:
-                    print(_L("  Użyj /mode ask, /mode auto lub /mode read."))
+                    print(_L("  Użyj /auto, /manual albo /mode read."))
                     continue
+                _ustaw_tryb_zgod(mode)
                 auto_yes = mode == "auto"
                 descriptions = {"ask": _L("Pytaj — komendy wymagają potwierdzenia"),
                                 "auto": _L("Auto — komendy wykonywane bez pytań"),
                                 "read": _L("Odczyt — bez zmian i wykonywania komend")}
-                panel(_L("Tryb pracy"), [descriptions[mode], _L("Ctrl+T lub /mode — następny tryb")])
+                panel(_L("Tryb pracy"), [descriptions[mode], _L("/auto, /manual, shift+tab · zostaje na następne sesje")])
             elif cmd == "/zespol":
                 with LIVE.paused():
                     _team_slash(arg, auto_yes)
@@ -26264,8 +26414,13 @@ def _repl(creds: dict, model: str | None, auto_yes: bool) -> int:
                 messages.append({"role": "assistant", "content": "(praca w trybie maratonu: stan w .doma/work, "
                                  "plan w /plan)"})
             else:
-                agent_turn(creds, messages, model, auto_yes and not _zdalne_pytaj,
-                           mode="ask" if _zdalne_pytaj else mode)
+                if _zdalne_pytaj:
+                    SESSION["tryb_auto"] = False
+                try:
+                    agent_turn(creds, messages, model, auto_yes and not _zdalne_pytaj,
+                               mode="ask" if _zdalne_pytaj else mode)
+                finally:
+                    SESSION["tryb_auto"] = _INPUT_MODE == "auto"
             _convo_save(messages)
         except KeyboardInterrupt:
             _convo_save(messages)
@@ -32643,6 +32798,8 @@ def main() -> int:
     args = sys.argv[1:]
     auto_yes = "--yes" in args or "-y" in args
     args = [a for a in args if a not in ("--yes", "-y")]
+    if auto_yes:
+        SESSION["tryb_auto"] = True
     model = None
     if "--model" in args:
         i = args.index("--model")
@@ -32752,6 +32909,8 @@ def main() -> int:
         return cmd_skills(" ".join(args[1:]))
     if args[:1] == ["model"]:
         return cmd_model(args[1] if len(args) > 1 else None)
+    if args[:1] in (["mode"], ["tryb"]):
+        return cmd_tryb(args[1] if len(args) > 1 else None)
     if args[:1] in (["update"], ["upgrade"]):
         if "--auto" in args:
             val = (args[args.index("--auto") + 1:] or [""])[0].lower()
@@ -32885,6 +33044,11 @@ def main() -> int:
         print(dim(f"  {Path.cwd()} · {_who}"))
     if auto_yes:
         print(yellow(_L("⏵⏵ --yes: agent wykonuje komendy bez pytania.")))
+    elif args and load_settings().get("tryb") == "auto":
+        # codo "zadanie" w terminalu słucha zapisanego trybu jak sesja interaktywna (codo -p nie: skrypty potrzebują --yes)
+        auto_yes = True
+        SESSION["tryb_auto"] = True
+        print(yellow(_L("  ⏵⏵ tryb auto: nie pytam o zgodę")) + dim(_L(" · /manual przywraca pytanie")))
     if not args:
         if _auto_update_allowed():
             auto_update_start()
@@ -55146,6 +55310,21 @@ _EN = {
 "\n… (diff obcięty)": "\n… (diff truncated)",
 "(brak wyjścia)": "(no output)",
 "Analizuję wynik: ": "Analyzing result: ",
+"Czekam na model": "Waiting for the model",
+"bez limitu kredytów": "no credit limit",
+"bez limitu czasu": "no time limit",
+"limity: ": "limits: ",
+"w tle: codo work --bg": "in the background: codo work --bg",
+"  Limity: {0} · wysiłek {1}": "  Limits: {0} · effort {1}",
+"\n  ── odcinek {0} ──": "\n  ── segment {0} ──",
+"  Limit planu wyczerpany. Czekam na odnowienie, następna próba za {0}.": "  Plan limit reached. Waiting for it to renew, next try in {0}.",
+" · {0} odcinków · {1} kroków": " · {0} segments · {1} steps",
+"model odpowiada od {0}": "model answering for {0}",
+"krok {0}": "step {0}",
+"po: ": "after: ",
+"serwer odpowiedział {0}": "server answered {0}",
+"{0} · ponawiam ({1}/{2})": "{0} · retrying ({1}/{2})",
+"brak połączenia z serwerem": "no connection to the server",
 "\nUMIEJĘTNOŚCI KONTA: gdy zadanie wymaga metodyki, użyj wtyczka bez argumentów, wybierz pasującą umiejętność i wczytaj jej instrukcję przed pracą.": "\nACCOUNT SKILLS: when a task requires a methodology, use plugin with no arguments, pick the matching skill and load its instructions before working.",
 "  Kod ważny {0} min. Czekam na potwierdzenie…": "  Code valid for {0} min. Waiting for confirmation…",
 "Ctrl+C zatrzymuje mostek.\n": "Ctrl+C stops the bridge.\n",
@@ -55685,7 +55864,7 @@ _EN = {
 "Składam odpowiedź": "Composing answer",
 "Sprawdzam tropy": "Checking leads",
 "Łączę fakty": "Connecting facts",
-"{title}\n\n{h_start}\n  codo                         tryb interaktywny (rozmowa z agentem w tym folderze)\n  codo \"zadanie\"               jedno zadanie i koniec\n  codo -c | codo resume        wznów ostatnią rozmowę w folderze | wybierz z listy\n  codo -p \"zadanie\" [--json]   bez interfejsu, do skryptów: na wyjściu tylko odpowiedź\n                               (cat błąd.log | codo -p \"wyjaśnij\"; bez --yes nic nie uruchamia)\n  codo work \"cel\"              maraton: samodzielna praca do skutku, nawet godzinami i dniami\n    --bg --yes                 w tle (przeżywa zamknięcie terminala), --resume wznawia\n    --budget KR --hours H      twarde limity (domyślnie 3000 kr i 24 h; --days D)\n  codo work status|log -f|stop stan, dziennik na żywo, zatrzymanie\n  codo work add \"cel\"          kolejka celów robionych po kolei\n  codo serve [--yes]           mostek: zarządzaj tym folderem z czatu na madd.im/czat\n  codo ui [FOLDER]             okno Codo w przeglądarce: rozmowa, zgody, zmiany w plikach\n    --no-browser --port N      bez otwierania przeglądarki, stały port\n  codo team run \"cel\"          zespół agentów: prowadzący dzieli pracę, każdy członek w swojej kopii\n    --szablon X --bg --yes      szablony: para, produkt, naprawa, przeglad (codo team szablony)\n    --czlonek \"id:mózg:rola\"   własny skład; --budget KR --hours H --rownolegle N --bez-kopii\n  codo team status|log -f|stop|resume|apply|clean [ID]\n                               stan, dziennik, zatrzymanie, wznowienie, scalenie do projektu, sprzątanie\n  codo team plan|merge ID …    decyzja o planie albo scaleniu zadania; apply ID --pr otwiera PR\n\n{h_konto}\n  codo login                   logowanie przez przeglądarkę (--password = hasłem)\n  codo pair [KOD]              parowanie kodem z DomaAI Web → Codo\n  codo logout | unpair         wylogowanie / usunięcie parowania\n  codo status [--json]         konto, folder, model, wersja\n  codo login openai            własny klucz: openai, anthropic, xai, google, mistral,\n                               deepseek, groq, openrouter, ollama, lmstudio albo URL /v1\n  codo konta [dodaj|usuń|użyj] podłączone konta API (kilka naraz, model: @xai/grok-4)\n  codo agenci [--json]         Claude Code, Codex, Gemini CLI i agenci ACP z tego komputera\n  codo login agent             bez konta: pracują agenci z tego komputera, na Twoim planie\n\n{h_ustaw}\n  codo model [ID]              wybór modelu SI (bez ID = lista dostępnych)\n  codo link | unlink           stałe połączenie folderu (autostart mostka)\n  codo update                  aktualizacja do najnowszej wersji\n  codo version [--json]        wersja, Python, platforma, API\n  codo doctor [--json]         diagnoza: połączenie, konto, PATH, autostart\n  codo completion SHELL        podpowiedzi Tab: bash, zsh, fish, powershell albo nu (codo completion zsh > ~/.zfunc/_codo)\n  codo skills [usun|przywroc]  umiejętności: własne agenta (projekt, globalne, archiwum) i z GitHuba\n\n{h_flagi}\n  --yes, -y                    zgoda z góry na komendy shell, instalacje, testy\n  --model ID                   model tylko dla tego uruchomienia\n  --effort POZIOM              wysiłek: low, medium, high, xhigh, max (też /effort)\n  --dir ŚCIEŻKA                pracuj w innym folderze\n  --site URL                   adres strony (dla mostka)\n\n{h_repl}\n  /help /commands /effort /resume /compact /init /todos /model /skill /skills /undo /diff /files /plan /pwd /cost\n  /clear /status /yes /work /zespol /konta /agenci /exit\n  @ścieżka dołącza plik lub folder (Tab podpowiada) · !polecenie uruchamia komendę od razu\n  Własne komendy: .codo/commands/NAZWA.md w projekcie albo ~/.config/doma/commands/NAZWA.md\n  Wiele linii: zakończ linię znakiem \\ albo otocz tekst trzema cudzysłowami \"\"\".\n\nPlik Codo.md w folderze to pamięć projektu: agent czyta go na starcie (DOMAAI.md też).\nKażda zmiana pliku ma kopię zapasową (.doma/backups), /undo cofa ostatnią.\n": "{title}\n\n{h_start}\n  codo                         interactive mode (conversation with the agent in this folder)\n  codo \"task\"                  one task and done\n  codo -c | codo resume        resume the last conversation in the folder | pick from a list\n  codo -p \"task\" [--json]      no interface, for scripts: only the answer is printed\n                               (cat error.log | codo -p \"explain\"; without --yes it runs nothing)\n  codo work \"goal\"             marathon: works on its own until done, even for hours and days\n    --bg --yes                 in the background (survives closing the terminal), --resume resumes\n    --budget CR --hours H      hard limits (default 3000 cr and 24 h; --days D)\n  codo work status|log -f|stop status, live log, stop\n  codo work add \"goal\"         queue of goals handled one by one\n  codo serve [--yes]           bridge: manage this folder from the chat at madd.im/czat\n  codo ui [FOLDER]             Codo window in the browser: chat, approvals, file changes\n    --no-browser --port N      do not open the browser, fixed port\n  codo team run \"goal\"         agent team: the lead splits the work, each member in its own copy\n    --szablon X --bg --yes      templates: para, produkt, naprawa, przeglad (codo team szablony)\n    --czlonek \"id:brain:role\"  custom members; --budget CR --hours H --rownolegle N --bez-kopii\n  codo team status|log -f|stop|resume|apply|clean [ID]\n                               status, live log, stop, resume, merge into the project, clean up\n  codo team plan|merge ID …    decide on the plan or on merging a task; apply ID --pr opens a PR\n\n{h_konto}\n  codo login                   log in through the browser (--password = with a password)\n  codo pair [CODE]             pair with a code from DomaAI Web → Codo\n  codo logout | unpair         log out / remove pairing\n  codo status [--json]         account, folder, model, version\n  codo login openai            own key: openai, anthropic, xai, google, mistral,\n                               deepseek, groq, openrouter, ollama, lmstudio or a /v1 URL\n  codo accounts [add|remove|use] connected API accounts (several at once, model: @xai/grok-4)\n  codo agents [--json]         Claude Code, Codex, Gemini CLI and ACP agents from this computer\n  codo login agent             no account: agents from this computer work, on your plan\n\n{h_ustaw}\n  codo model [ID]              choose the AI model (without ID = list of available ones)\n  codo link | unlink           permanent folder connection (bridge autostart)\n  codo update                  update to the latest version\n  codo version [--json]        version, Python, platform, API\n  codo doctor [--json]         diagnostics: connection, account, PATH, autostart\n  codo completion SHELL        Tab completion: bash, zsh, fish, powershell or nu (codo completion zsh > ~/.zfunc/_codo)\n  codo skills [rm|restore]     skills: the agent's own (project, global, archive) and from GitHub\n\n{h_flagi}\n  --yes, -y                    consent in advance to shell commands, installs, tests\n  --model ID                   model for this run only\n  --effort LEVEL               effort: low, medium, high, xhigh, max (also /effort)\n  --dir PATH                   work in a different folder\n  --site URL                   site address (for the bridge)\n\n{h_repl}\n  /help /commands /effort /resume /compact /init /todos /model /skill /skills /undo /diff /files /plan /pwd /cost\n  /clear /status /yes /work /zespol /accounts /agents /exit\n  @path attaches a file or folder (Tab suggests) · !command runs a command right away\n  Custom commands: .codo/commands/NAME.md in the project or ~/.config/doma/commands/NAME.md\n  Multiple lines: end the line with \\ or wrap the text in three quotes \"\"\".\n\nThe Codo.md file in the folder is the project memory: the agent reads it at startup (DOMAAI.md too).\nEvery file change has a backup (.doma/backups), /undo reverts the last one.\n",
+"{title}\n\n{h_start}\n  codo                         tryb interaktywny (rozmowa z agentem w tym folderze)\n  codo \"zadanie\"               jedno zadanie i koniec\n  codo -c | codo resume        wznów ostatnią rozmowę w folderze | wybierz z listy\n  codo -p \"zadanie\" [--json]   bez interfejsu, do skryptów: na wyjściu tylko odpowiedź\n                               (cat błąd.log | codo -p \"wyjaśnij\"; bez --yes nic nie uruchamia)\n  codo work \"cel\"              maraton: samodzielna praca do skutku, nawet godzinami i dniami\n    --bg --yes                 w tle (przeżywa zamknięcie terminala), --resume wznawia\n    --hours H --days D         limit czasu (domyślnie bez; po limicie planu czeka i pracuje dalej)\n  codo work status|log -f|stop stan, dziennik na żywo, zatrzymanie\n  codo work add \"cel\"          kolejka celów robionych po kolei\n  codo serve [--yes]           mostek: zarządzaj tym folderem z czatu na madd.im/czat\n  codo ui [FOLDER]             okno Codo w przeglądarce: rozmowa, zgody, zmiany w plikach\n    --no-browser --port N      bez otwierania przeglądarki, stały port\n  codo team run \"cel\"          zespół agentów: prowadzący dzieli pracę, każdy członek w swojej kopii\n    --szablon X --bg --yes      szablony: para, produkt, naprawa, przeglad (codo team szablony)\n    --czlonek \"id:mózg:rola\"   własny skład; --budget KR --hours H --rownolegle N --bez-kopii\n  codo team status|log -f|stop|resume|apply|clean [ID]\n                               stan, dziennik, zatrzymanie, wznowienie, scalenie do projektu, sprzątanie\n  codo team plan|merge ID …    decyzja o planie albo scaleniu zadania; apply ID --pr otwiera PR\n\n{h_konto}\n  codo login                   logowanie przez przeglądarkę (--password = hasłem)\n  codo pair [KOD]              parowanie kodem z DomaAI Web → Codo\n  codo logout | unpair         wylogowanie / usunięcie parowania\n  codo status [--json]         konto, folder, model, wersja\n  codo login openai            własny klucz: openai, anthropic, xai, google, mistral,\n                               deepseek, groq, openrouter, ollama, lmstudio albo URL /v1\n  codo konta [dodaj|usuń|użyj] podłączone konta API (kilka naraz, model: @xai/grok-4)\n  codo agenci [--json]         Claude Code, Codex, Gemini CLI i agenci ACP z tego komputera\n  codo login agent             bez konta: pracują agenci z tego komputera, na Twoim planie\n\n{h_ustaw}\n  codo model [ID]              wybór modelu SI (bez ID = lista dostępnych)\n  codo mode auto|manual        tryb zgód: auto bez pytań, manual pyta (w sesji /auto, /manual)\n  codo link | unlink           stałe połączenie folderu (autostart mostka)\n  codo update                  aktualizacja do najnowszej wersji\n  codo version [--json]        wersja, Python, platforma, API\n  codo doctor [--json]         diagnoza: połączenie, konto, PATH, autostart\n  codo completion SHELL        podpowiedzi Tab: bash, zsh, fish, powershell albo nu (codo completion zsh > ~/.zfunc/_codo)\n  codo skills [usun|przywroc]  umiejętności: własne agenta (projekt, globalne, archiwum) i z GitHuba\n\n{h_flagi}\n  --yes, -y                    zgoda z góry na komendy shell, instalacje, testy\n  --model ID                   model tylko dla tego uruchomienia\n  --effort POZIOM              wysiłek: low, medium, high, xhigh, max (też /effort)\n  --dir ŚCIEŻKA                pracuj w innym folderze\n  --site URL                   adres strony (dla mostka)\n\n{h_repl}\n  /help /commands /effort /resume /compact /init /todos /model /skill /skills /undo /diff /files /plan /pwd /cost\n  /clear /status /auto /manual /work /zespol /konta /agenci /exit\n  @ścieżka dołącza plik lub folder (Tab podpowiada) · !polecenie uruchamia komendę od razu\n  Własne komendy: .codo/commands/NAZWA.md w projekcie albo ~/.config/doma/commands/NAZWA.md\n  Wiele linii: zakończ linię znakiem \\ albo otocz tekst trzema cudzysłowami \"\"\".\n\nPlik Codo.md w folderze to pamięć projektu: agent czyta go na starcie (DOMAAI.md też).\nKażda zmiana pliku ma kopię zapasową (.doma/backups), /undo cofa ostatnią.\n": "{title}\n\n{h_start}\n  codo                         interactive mode (conversation with the agent in this folder)\n  codo \"task\"                  one task and done\n  codo -c | codo resume        resume the last conversation in the folder | pick from a list\n  codo -p \"task\" [--json]      no interface, for scripts: only the answer is printed\n                               (cat error.log | codo -p \"explain\"; without --yes it runs nothing)\n  codo work \"goal\"             marathon: works on its own until done, even for hours and days\n    --bg --yes                 in the background (survives closing the terminal), --resume resumes\n    --hours H --days D         time limit (none by default; waits out plan limits and goes on)\n  codo work status|log -f|stop status, live log, stop\n  codo work add \"goal\"         queue of goals handled one by one\n  codo serve [--yes]           bridge: manage this folder from the chat at madd.im/czat\n  codo ui [FOLDER]             Codo window in the browser: chat, approvals, file changes\n    --no-browser --port N      do not open the browser, fixed port\n  codo team run \"goal\"         agent team: the lead splits the work, each member in its own copy\n    --szablon X --bg --yes      templates: para, produkt, naprawa, przeglad (codo team szablony)\n    --czlonek \"id:brain:role\"  custom members; --budget CR --hours H --rownolegle N --bez-kopii\n  codo team status|log -f|stop|resume|apply|clean [ID]\n                               status, live log, stop, resume, merge into the project, clean up\n  codo team plan|merge ID …    decide on the plan or on merging a task; apply ID --pr opens a PR\n\n{h_konto}\n  codo login                   log in through the browser (--password = with a password)\n  codo pair [CODE]             pair with a code from DomaAI Web → Codo\n  codo logout | unpair         log out / remove pairing\n  codo status [--json]         account, folder, model, version\n  codo login openai            own key: openai, anthropic, xai, google, mistral,\n                               deepseek, groq, openrouter, ollama, lmstudio or a /v1 URL\n  codo accounts [add|remove|use] connected API accounts (several at once, model: @xai/grok-4)\n  codo agents [--json]         Claude Code, Codex, Gemini CLI and ACP agents from this computer\n  codo login agent             no account: agents from this computer work, on your plan\n\n{h_ustaw}\n  codo model [ID]              choose the AI model (without ID = list of available ones)\n  codo mode auto|manual        approval mode: auto never asks, manual asks (in a session /auto, /manual)\n  codo link | unlink           permanent folder connection (bridge autostart)\n  codo update                  update to the latest version\n  codo version [--json]        version, Python, platform, API\n  codo doctor [--json]         diagnostics: connection, account, PATH, autostart\n  codo completion SHELL        Tab completion: bash, zsh, fish, powershell or nu (codo completion zsh > ~/.zfunc/_codo)\n  codo skills [rm|restore]     skills: the agent's own (project, global, archive) and from GitHub\n\n{h_flagi}\n  --yes, -y                    consent in advance to shell commands, installs, tests\n  --model ID                   model for this run only\n  --effort LEVEL               effort: low, medium, high, xhigh, max (also /effort)\n  --dir PATH                   work in a different folder\n  --site URL                   site address (for the bridge)\n\n{h_repl}\n  /help /commands /effort /resume /compact /init /todos /model /skill /skills /undo /diff /files /plan /pwd /cost\n  /clear /status /auto /manual /work /zespol /accounts /agents /exit\n  @path attaches a file or folder (Tab suggests) · !command runs a command right away\n  Custom commands: .codo/commands/NAME.md in the project or ~/.config/doma/commands/NAME.md\n  Multiple lines: end the line with \\ or wrap the text in three quotes \"\"\".\n\nThe Codo.md file in the folder is the project memory: the agent reads it at startup (DOMAAI.md too).\nEvery file change has a backup (.doma/backups), /undo reverts the last one.\n",
 "Streszczenie wcześniejszej części rozmowy:\n": "Summary of the earlier part of the conversation:\n",
 "Claude Code": "Claude Code",
 "plan Claude": "Claude plan",
@@ -56004,6 +56183,24 @@ _EN = {
 }
 
 # Apple i Google w oknie Codo (24.11.2026).
+_EN.update({
+    "  Tryb auto włączony: nie pytam więcej o zgodę. /manual przywraca pytanie.": "  Auto mode on: no more approval questions. /manual brings them back.",
+    "{0}. Tak, i włącz tryb auto: nie pytaj więcej (a)": "{0}. Yes, and turn on auto mode: don't ask again (a)",
+    "Tryb zgód: ": "Approval mode: ",
+    "auto (bez pytań)": "auto (no questions)",
+    "manual (pyta o zgodę)": "manual (asks for approval)",
+    "  Zmiana: codo mode auto | codo mode manual (w sesji: /auto, /manual, shift+tab)": "  Change: codo mode auto | codo mode manual (in a session: /auto, /manual, shift+tab)",
+    "✗ Użyj: codo mode auto albo codo mode manual": "✗ Use: codo mode auto or codo mode manual",
+    "Tryb auto: Codo nie pyta o zgodę na komendy, instalacje i zmiany.": "Auto mode: Codo does not ask before commands, installs and changes.",
+    "Tryb manual: Codo pyta o zgodę przed komendami i zmianami.": "Manual mode: Codo asks before commands and changes.",
+    "  ⏵⏵ tryb auto: nie pytam o zgodę": "  ⏵⏵ auto mode: no approval questions",
+    " · /manual przywraca pytanie": " · /manual (or codo mode manual) brings them back",
+    "tryb auto: bez pytań o zgodę": "auto mode: no approval questions",
+    "tryb manual: pytaj o zgodę": "manual mode: ask for approval",
+    "  Użyj /auto, /manual albo /mode read.": "  Use /auto, /manual or /mode read.",
+    "/auto, /manual, shift+tab · zostaje na następne sesje": "/auto, /manual, shift+tab · kept for next sessions",
+})
+
 _EN.update({
     "Ten adres ma już konto DomaAI. Zaloguj się kodem z maila.": "This address already has a DomaAI account. Sign in with the code from your email.",
     "Logowanie tą metodą jest chwilowo wyłączone. Zaloguj się kodem z maila.": "This way of signing in is off for now. Sign in with the code from your email.",

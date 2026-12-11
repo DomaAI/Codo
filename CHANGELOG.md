@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.34.1
 
+Three changes in this release came from the community. Thank you @Furox-Art, @friedman-max and @Yin123-ybh.
+
+- **Long model steps no longer hang in silence.** Big models such as Claude Fable 5.2 can think for several minutes before they answer. The server cut each step after 2 minutes, Codo retried without a word, and after a few retries the turn ended with "Token expired". The server now waits up to 9.5 minutes, Codo waits up to 10, every retry gets a fresh token, and a step is retried once instead of twice.
+- **The status line says what Codo is waiting for.** While the model works you see "Waiting for the model" with how long it has been answering, the model name, the step number and the last action. Retries show the reason and the attempt ("Model temporarily unavailable · retrying (1/1)").
+- **Auto mode works everywhere and stays.** `/auto` (or shift+tab, or "Yes, and turn on auto mode" in any approval) stops all questions, including terminal commands, files outside the folder and previews, and is remembered for the next sessions. `/manual` brings the questions back; `codo mode auto|manual` sets it from the shell.
+- **`codo work` and `codo team` have no default time or credit limit.** Tasks can run for a day or longer, so a marathon works until the goal is done. When the plan limit is reached (5-hour window, day, week or monthly budget) it waits for the limit to renew and goes on instead of stopping. `--hours`, `--days` and `--budget` still set a limit when you want one.
 - **`codo version --json`** prints the version, Python version, platform, frozen flag and API URL as one JSON object for scripts and bug reports (#68).
 - **`codo status --json`** reports the version, folder, model, account kind and detected agents for scripts.
 - **Commands that ACP agents run close their output pipe.** Each `terminal/create` from an ACP agent (goose, OpenCode, Qwen Code and others) left the command's output pipe open after it finished, the same leak as #61 on a different path.
