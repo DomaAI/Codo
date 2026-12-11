@@ -49,7 +49,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.34.1"
+VERSION = "0.35.0"
 APP_NAME = "Codo"
 PROJECT_NOTES = "Codo.md"        # pamięć projektu; DOMAAI.md czytany dla zgodności
 DEFAULT_API_URL = "https://bymadd.pl"
@@ -620,6 +620,8 @@ def _http_once(method: str, path: str, *, token: str | None = None,
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout, context=_ssl_ctx()) as resp:
+            if path.endswith("/step/stream"):
+                return _read_step_stream(resp)
             return json.loads(resp.read().decode() or "{}")
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")
@@ -630,6 +632,59 @@ def _http_once(method: str, path: str, *, token: str | None = None,
             payload = {}
             detail = body
         raise ApiError(e.code, detail, payload) from None
+
+
+import threading as _threading_stream
+_STEP_SINK = _threading_stream.local()   # .fn: dokąd idzie tekst strumienia w tym wątku (None = nigdzie)
+_STREAM_STATE = {"off": False}           # serwer bez /cli/agent/step/stream: do końca sesji stara droga
+
+
+def _read_step_stream(resp) -> dict:
+    """Krok strumieniem (11.12.2026): linie NDJSON z serwera. Tekst trafia od razu na ekran
+    (sink wątku), ping podtrzymuje połączenie, na końcu ta sama odpowiedź co /cli/agent/step."""
+    sink = getattr(_STEP_SINK, "fn", None)
+    restart = getattr(_STEP_SINK, "restart", None)
+    if restart:
+        restart()          # ponowienie po zerwaniu: odpowiedź piszemy od nowa
+    _STEP_SINK.counted = 0
+    chars = 0
+
+    def count(n: int) -> None:
+        # Tokeny na bieżąco (11.12.2026, user: „mają się pokazywać realnie, a nie co kilka sekund”):
+        # szacunek ze znaków (~3,6 znaku na token), po kroku wyrównany do liczby z serwera.
+        nonlocal chars
+        chars += max(0, n)
+        est = int(chars / 3.6)
+        add = est - _STEP_SINK.counted
+        if add > 0:
+            _STEP_SINK.counted = est
+            try:
+                LIVE.add_tokens(add)
+            except NameError:
+                pass
+
+    for raw in resp:
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            ev = json.loads(line.decode("utf-8", errors="replace"))
+        except ValueError:
+            continue
+        kind = ev.get("t")
+        if kind == "d":
+            text = str(ev.get("text") or "")
+            count(len(text))
+            if sink:
+                sink(text)
+        elif kind == "th":
+            count(int(ev.get("n") or 0))
+        elif kind == "done":
+            return ev.get("data") or {}
+        elif kind == "error":
+            detail = ev.get("detail")
+            raise ApiError(int(ev.get("status") or 502), detail, {"detail": detail})
+    raise ApiError(502, _L("Połączenie z modelem zerwane w trakcie odpowiedzi."))
 
 
 class ApiError(Exception):
@@ -1538,7 +1593,7 @@ class _Live:
             lines.append("")
             lines.append(self._top_rule(width))
             rows, r, c = self.editor.rows(width, _L("Napisz, co mam zrobić…") if not self.busy
-                                          else _L("Pisz dalej, wyślę po zakończeniu…"))
+                                          else _L("Pisz dalej, dopiszę do trwającej pracy…"))
             cursor = (len(lines) + r, c)
             lines.extend(_fit(row, width) for row in rows)
             lines.append(dim("─" * width))
@@ -1941,7 +1996,8 @@ class _Live:
 
     def add_tokens(self, n: int) -> None:
         with self.lock:
-            self.tokens += max(0, int(n or 0))
+            self.tokens = max(0, self.tokens + int(n or 0))   # ujemne: korekta szacunku ze strumienia
+            self.dirty = True
 
     def set_preview(self, text: str) -> None:
         with self.lock:
@@ -4080,13 +4136,15 @@ def api_call(creds: dict | None, path: str, body: dict, *, method: str = "POST")
 def _path_timeout(path: str) -> int:
     """Krok agenta czeka na model dłużej: duże modele (Fable 5.2) myślą po kilka minut,
     a serwer daje im do 9 min. Reszta API zostaje przy 240 s."""
+    if path == "/cli/agent/step/stream":
+        return 120          # limit ciszy, nie całości: serwer pinguje co 10 s
     return 600 if path == "/cli/agent/step" else 240
 
 
 def _path_retries(path: str) -> int:
     """Krok agenta ponawiamy raz: serwer i tak czeka na model do 9 min, więc dwa ponowienia
     to pół godziny przed oknem. Reszta API zostaje przy 2."""
-    return 1 if path == "/cli/agent/step" else 2
+    return 1 if path.startswith("/cli/agent/step") else 2
 
 
 def _provider_label() -> str:
@@ -4120,6 +4178,13 @@ def api_step(creds: dict, body: dict) -> dict:
         return endpoint_step(body)
     if provider() == "maddlabs":
         return maddlabs_step(body)
+    if not _STREAM_STATE["off"] and os.environ.get("CODO_STREAM", "1") != "0":
+        try:
+            return api_call(creds, "/cli/agent/step/stream", body)
+        except ApiError as e:
+            if e.status not in (404, 405):
+                raise
+            _STREAM_STATE["off"] = True     # starszy serwer
     return api_call(creds, "/cli/agent/step", body)
 
 
@@ -11261,7 +11326,14 @@ Zasady:
 - Po zmianach krótko podsumuj CO zmieniłeś i jak to zweryfikować.
 - Odpowiadasz po polsku (albo w języku użytkownika), zwięźle. Bez markdown-nagłówków
   w konsoli; pogrubienia, `kod` i krótkie listy są OK.
-- Jeśli zadanie jest niejasne albo ryzykowne (usuwanie, deploy) — zapytaj.
+- Ogólne zlecenie („to jest słabe”, „dopracuj”, „ulepsz”, „rozbuduj”, „zrób to lepiej”) to zadanie
+  przeglądu i ulepszenia, NIE powód do pytań: przejrzyj kod i działanie jak wymagający użytkownik
+  i tester, wypisz najsłabsze miejsca (błędy, brakujące przypadki, toporny przepływ, brak informacji
+  dla użytkownika, wolne działanie), wybierz najważniejsze i ZRÓB je z testami. Na koniec krótko:
+  co poprawiłeś, co proponujesz dalej. Przy rozbudowie dodawaj funkcje, które naturalnie domykają
+  to, co już jest, w stylu i konwencjach projektu.
+- Zapytaj tylko przed czynnościami nieodwracalnymi lub wychodzącymi na zewnątrz (usuwanie danych,
+  deploy na produkcję, wysyłka do sklepów, płatności, wiadomości do ludzi).
 - Codo.md w katalogu roboczym to pamięć projektu (starsze projekty mają DOMAAI.md).
   Gdy użytkownik prosi, żeby coś zapamiętać na stałe (styl, zasady, adresy, decyzje),
   dopisz to krótko do istniejącego pliku pamięci, a gdy go nie ma, utwórz Codo.md. Nie zapisuj tam haseł ani kluczy.
@@ -11645,15 +11717,73 @@ def compact_history(messages: list) -> bool:
     return True
 
 
+_LIMIT_FALLBACK_MODEL = os.environ.get("CODO_LIMIT_FALLBACK", "madd-llm/qwen4-35b-a3b")
+
+
+def _limit_fallback(e: ApiError, model: str | None) -> str | None:
+    """Limit planu na modelu płatnym (402) w środku pracy: zamiast zatrzymać zadanie, Codo
+    przechodzi na model DomaAI bez limitu (Qwen4) i robi ten sam krok jeszcze raz (11.12.2026:
+    11 minut pracy nad Zeszytem przepadło na „Brak kredytów”). Zwraca nowy model albo None."""
+    target = _LIMIT_FALLBACK_MODEL
+    if e.status != 402 or not target or provider() != "domaai" or (model or "") == target \
+            or str(model or "").startswith("madd-llm/") or endpoint_model(model) or agent_kind(model):
+        return None
+    try:
+        models, _default = fetch_models()
+    except Exception:  # noqa: BLE001
+        return None
+    if target not in {m[0] for m in models}:
+        return None
+    SESSION["limit_fallback"] = {"from": model or "", "to": target}
+    SESSION["model"] = target
+    label = next((m[1] for m in models if m[0] == target), target)
+    import threading
+    if threading.current_thread() is threading.main_thread():
+        why = e.human().split(". ")
+        reset = next((x for x in why if "Odnowi" in x or "renew" in x.lower()), "")
+        print(yellow(_Lf("⚠ Limit planu na {0} wyczerpany{1}. Pracuję dalej na {2}, bez przerywania.",
+                         model or _L("tym modelu"), (" (" + reset.strip(" .") + ")") if reset else "", label)))
+        print(dim(_L("  Wrócisz do poprzedniego modelu przez /model, gdy limit się odnowi.")))
+    return target
+
+
 def _step_error(e: ApiError) -> None:
     SESSION["turn_error"] = e.status
     if e.status == 402:
-        print(red(_L("✗ Brak kredytów: ")) + e.human())
-        print(dim(_L("  Doładuj w aplikacji DomaAI albo na bymadd.pl/app.")))
+        print(red(_L("✗ Limit planu wyczerpany: ")) + e.human())
+        print(dim(_L("  Zmień model przez /model (Qwen4 działa bez limitu) albo poczekaj na odnowienie.")))
     elif e.status == 403:
         print(red("✗ ") + e.human())
     else:
         print(red("✗ ") + e.human())
+
+
+def _step_stream_begin():
+    """Strumień odpowiedzi na ekran tylko w głównym wątku z panelem (subagenci piszą po cichu)."""
+    import threading
+    if not LIVE.on or threading.current_thread() is not threading.main_thread():
+        _STEP_SINK.fn = _STEP_SINK.restart = None
+        return None
+    stream = _AnswerStream()
+
+    def restart():
+        if stream.text.strip():
+            stream.finish()
+            print(dim(_L("  (połączenie zerwane, odpowiedź od nowa)")))
+        stream.text = ""
+
+    _STEP_SINK.fn, _STEP_SINK.restart = stream.feed, restart
+    return stream
+
+
+def _step_stream_end(stream) -> bool:
+    """Domyka strumień; True, gdy odpowiedź już jest na ekranie."""
+    _STEP_SINK.fn = _STEP_SINK.restart = None
+    if stream is None:
+        return False
+    shown = bool(stream.text.strip())
+    stream.finish()
+    return shown
 
 
 def _print_assistant(content: str) -> None:
@@ -11749,6 +11879,9 @@ def agent_turn(creds: dict, messages: list, model: str | None, auto_yes: bool,
     # Wybór z okna („Rozmawiaj dalej z…”, lista modeli) leży w ustawieniach: bez niego tura szła
     # do domyślnego modelu DomaAI zamiast do wybranego agenta albo konta.
     model = current_model(model)
+    fb = SESSION.get("limit_fallback")
+    if fb and model == fb.get("from"):
+        model = fb["to"]      # limit planu na tym modelu wyczerpany w tej sesji: dalej na zapasowym
     SESSION["turn_started"] = time.monotonic()
     SESSION["turn_steps"] = 0
     SESSION["turn_spent"] = 0
@@ -11837,6 +11970,8 @@ def _agent_turn(creds: dict, messages: list, model: str | None, auto_yes: bool,
         if sum(_content_len(m) for m in messages) > 300_000 or len(messages) > 200:
             print(red(_L("✗ Kontekst jest zbyt duży. Skróć ostatnią wiadomość lub użyj /clear.")))
             return False
+        if _step and _take_queued_into(messages):
+            pass
         body = {"messages": messages}
         if tools:
             body["tools"] = tools   # pusta lista narzędzi (czat) bywa odrzucana przez API
@@ -11853,6 +11988,7 @@ def _agent_turn(creds: dict, messages: list, model: str | None, auto_yes: bool,
         if provider() == "domaai" and not endpoint_model(model):
             img_budget = 290_000 - sum(_content_len(m) for m in messages)   # serwer liczy znaki treści (300 tys.)
         n_img = _vision_attach(messages, img_budget) if _VISION_QUEUE else 0
+        live_stream = _step_stream_begin()
         try:
             try:
                 with Spinner():
@@ -11865,17 +12001,25 @@ def _agent_turn(creds: dict, messages: list, model: str | None, auto_yes: bool,
                 with Spinner():
                     resp = api_step(creds, body)
         except ApiError as e:
+            _step_stream_end(live_stream)
             _vision_detach(messages)
+            fallback = _limit_fallback(e, model)
+            if fallback:
+                model = fallback          # ten sam krok od nowa na modelu bez limitu, praca trwa dalej
+                continue
             _step_error(e)
             return False
         except (urllib.error.URLError, TimeoutError, OSError) as e:
+            _step_stream_end(live_stream)
             _vision_detach(messages)
             SESSION["turn_error"] = "net"
             print(red("✗ ") + describe_error(e))
             return False
         except BaseException:
+            _step_stream_end(live_stream)
             _vision_detach(messages)
             raise
+        streamed = _step_stream_end(live_stream)
         _vision_detach(messages)
         LIVE.step_t0 = 0.0
         LIVE.status(None, "")
@@ -11885,7 +12029,10 @@ def _agent_turn(creds: dict, messages: list, model: str | None, auto_yes: bool,
         SESSION["steps"] += 1
         SESSION["turn_steps"] += 1
         SESSION["turn_spent"] = SESSION.get("turn_spent", 0) + spent
-        LIVE.add_tokens(int(((resp.get("usage") or {}).get("completion_tokens")) or 0))
+        # Strumień doliczał tokeny na bieżąco: tu tylko wyrównanie do dokładnej liczby z serwera
+        LIVE.add_tokens(int(((resp.get("usage") or {}).get("completion_tokens")) or 0)
+                        - int(getattr(_STEP_SINK, "counted", 0) or 0))
+        _STEP_SINK.counted = 0
         SESSION["model"] = resp.get("model") or SESSION["model"]
         if resp.get("credits_remaining") is not None:
             SESSION["remaining"] = resp.get("credits_remaining")
@@ -11905,7 +12052,7 @@ def _agent_turn(creds: dict, messages: list, model: str | None, auto_yes: bool,
         content = (msg.get("content") or "").strip()
         tool_calls = msg.get("tool_calls") or []
 
-        if content:
+        if content and not streamed:
             _print_assistant(content)
         if not tool_calls and resp.get("finish_reason") == "length" and continued < 2:
             # Odpowiedź ucięta na limicie tokenów: dalszy ciąg zamiast udawania, że to koniec.
@@ -12022,34 +12169,95 @@ def _kroki(n: int) -> str:
     return _Lf('{0} kroków', n)
 
 
+_NOTES_NAMES = (PROJECT_NOTES, "CODO.md", "codo.md", "DOMAAI.md", "AGENTS.md", "CLAUDE.md")
+_NOTES_TOTAL = 16000     # razem ze wszystkich folderów; najbliższy folder ma pierwszeństwo
+
+
+def _notes_in(folder: Path):
+    """Pierwszy plik instrukcji w folderze (też w .doma/): Codo.md, potem AGENTS.md i CLAUDE.md innych narzędzi."""
+    for name in _NOTES_NAMES:
+        for cand in (folder / name, folder / _DOMA_DIR / name):
+            try:
+                if cand.is_file():
+                    return cand
+            except OSError:
+                continue
+    return None
+
+
+def _notes_folders() -> list:
+    """Foldery od korzenia repozytorium (albo bieżącego, gdy nie ma gita) do bieżącego.
+    Nie wychodzi ponad katalog domowy: ~/AGENTS.md czy ~/CLAUDE.md to nie instrukcje projektu."""
+    cwd = Path.cwd()
+    home = Path.home()
+    chain = [cwd]
+    for parent in cwd.parents:
+        if parent == home or home not in parent.parents:
+            break
+        chain.append(parent)
+    root = next((i for i, d in enumerate(chain) if (d / ".git").exists()), None)
+    chain = chain[:root + 1] if root is not None else chain[:1]
+    return list(reversed(chain))
+
+
 def _project_notes_candidates() -> list:
     cwd = Path.cwd()
-    names = (PROJECT_NOTES, "CODO.md", "codo.md", "DOMAAI.md")
-    return [cwd / name for name in names] + [cwd / _DOMA_DIR / name for name in names]
+    return [cwd / name for name in _NOTES_NAMES] + [cwd / _DOMA_DIR / name for name in _NOTES_NAMES]
 
 
 def _project_notes_file():
-    """Pierwszy istniejący plik pamięci projektu albo None."""
-    for cand in _project_notes_candidates():
-        try:
-            if cand.is_file():
-                return cand
-        except OSError:
-            continue
+    """Najbliższy plik instrukcji projektu (bieżący folder, potem w górę do korzenia repo) albo None."""
+    for folder in reversed(_notes_folders()):
+        found = _notes_in(folder)
+        if found:
+            return found
     return None
 
 
 def _project_notes() -> str:
-    """Codo.md (pamięć projektu; dawniej DOMAAI.md) z katalogu roboczego, do 8000 znaków."""
-    for cand in _project_notes_candidates():
+    """Instrukcje projektu: Codo.md (albo AGENTS.md, CLAUDE.md) z bieżącego folderu i folderów
+    nad nim aż do korzenia repozytorium. Najbliższy folder idzie ostatni i ma pierwszeństwo."""
+    parts = []
+    budget = _NOTES_TOTAL
+    cwd = Path.cwd()
+    for folder in reversed(_notes_folders()):
+        cand = _notes_in(folder)
+        if not cand or budget <= 0:
+            continue
         try:
-            if cand.is_file():
-                txt = cand.read_text(encoding="utf-8", errors="replace").strip()
-                if txt:
-                    return f"\n\nPamięć projektu ({cand.name}, ustalenia użytkownika — trzymaj się ich):\n{txt[:8000]}"
+            txt = cand.read_text(encoding="utf-8", errors="replace").strip()
         except OSError:
             continue
-    return ""
+        if not txt:
+            continue
+        txt = txt[:min(budget, 8000)]
+        budget -= len(txt)
+        where = cand.name if folder == cwd else str(cand.relative_to(folder.parent) if folder.parent != folder else cand)
+        parts.append((where, txt))
+    if not parts:
+        return ""
+    parts.reverse()
+    body = "\n\n".join(f"[{where}]\n{txt}" if len(parts) > 1 else txt for where, txt in parts)
+    names = ", ".join(where for where, _ in parts)
+    return f"\n\nPamięć projektu ({names}, ustalenia użytkownika — trzymaj się ich; bliższy folder wygrywa):\n{body}"
+
+
+def _take_queued_into(messages: list) -> int:
+    """Wiadomości wpisane w trakcie pracy trafiają do modelu przy następnym kroku, nie dopiero po turze
+    (11.12.2026): można poprawić kierunek bez przerywania. Tylko główny wątek: subagenci w wątkach
+    nie zabierają wiadomości użytkownika."""
+    import threading
+    queued = SESSION.get("queued") or []
+    if not queued or threading.current_thread() is not threading.main_thread():
+        return 0
+    # /komendy i !polecenia zostają w kolejce: wykona je okno po turze, nie model
+    taken = [q for q in queued if not str(q).lstrip().startswith(("/", "!"))]
+    queued[:] = [q for q in queued if q not in taken]
+    for text in taken:
+        messages.append({"role": "user", "content": _L("[Wiadomość użytkownika wpisana w trakcie Twojej pracy. "
+                                                        "Uwzględnij ją od razu i pracuj dalej.]") + "\n" + text})
+        print(violet("❯ ") + text + dim(_L("  · dopisane do trwającej pracy")))
+    return len(taken)
 
 
 _ENV_CACHE: dict = {}
@@ -17202,7 +17410,10 @@ def _subagent_run(creds: dict, model: str | None, kind: str, prompt: str, auto_y
             SESSION["turn_spent"] = SESSION.get("turn_spent", 0) + s
             if resp.get("credits_remaining") is not None:
                 SESSION["remaining"] = resp.get("credits_remaining")
-        LIVE.add_tokens(int(((resp.get("usage") or {}).get("completion_tokens")) or 0))
+        # Strumień doliczał tokeny na bieżąco: tu tylko wyrównanie do dokładnej liczby z serwera
+        LIVE.add_tokens(int(((resp.get("usage") or {}).get("completion_tokens")) or 0)
+                        - int(getattr(_STEP_SINK, "counted", 0) or 0))
+        _STEP_SINK.counted = 0
         msg = resp.get("message") or {}
         messages.append(msg)
         calls = msg.get("tool_calls") or []
@@ -26297,6 +26508,11 @@ def _repl(creds: dict, model: str | None, auto_yes: bool) -> int:
                     picked = cmd_model(arg or None, interactive=True)
                 if picked == 0:
                     model = load_settings().get(_model_key())
+                    # Stopka pokazuje SESSION["model"] (model ostatniej odpowiedzi): bez tego
+                    # do następnej odpowiedzi widać tam stary model.
+                    SESSION["model"] = model or ""
+                    SESSION.pop("limit_fallback", None)   # świadomy wybór wygrywa z zapasem po limicie
+                    _FOOTER_MODEL["at"] = float("-inf")
             elif cmd == "/login":
                 with LIVE.paused():
                     if login_menu(arg or None, relogin=True) == 0:
@@ -55635,6 +55851,16 @@ _EN = {
 "  Pamięć projektu: {0}": "  Project memory: {0}",
 "Twoje komendy": "Your commands",
 "Napisz, co mam zrobić…": "Tell me what to do…",
+"Połączenie z modelem zerwane w trakcie odpowiedzi.": "Connection to the model dropped mid-answer.",
+"  (połączenie zerwane, odpowiedź od nowa)": "  (connection dropped, answer restarts)",
+"⚠ Limit planu na {0} wyczerpany{1}. Pracuję dalej na {2}, bez przerywania.": "⚠ Plan limit for {0} used up{1}. Continuing on {2} without stopping.",
+"tym modelu": "this model",
+"  Wrócisz do poprzedniego modelu przez /model, gdy limit się odnowi.": "  Switch back with /model once the limit renews.",
+"✗ Limit planu wyczerpany: ": "✗ Plan limit used up: ",
+"  Zmień model przez /model (Qwen4 działa bez limitu) albo poczekaj na odnowienie.": "  Switch model with /model (Qwen4 has no limit) or wait for the renewal.",
+"Pisz dalej, dopiszę do trwającej pracy…": "Keep typing, I'll add it to the running work…",
+"[Wiadomość użytkownika wpisana w trakcie Twojej pracy. Uwzględnij ją od razu i pracuj dalej.]": "[Message the user typed while you were working. Take it into account now and keep working.]",
+"  · dopisane do trwającej pracy": "  · added to the running work",
 "Pisz dalej, wyślę po zakończeniu…": "Keep typing, I'll send it when done…",
 "✗ To urządzenie zostało odparowane od konta.": "✗ This device has been unlinked from the account.",
 "  Sparuj ponownie: codo pair  (kod wygenerujesz w DomaAI Web → Codo)": "  Pair again: codo pair  (generate the code in DomaAI Web → Codo)",

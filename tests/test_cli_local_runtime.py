@@ -196,6 +196,76 @@ class Codo017Tests(unittest.TestCase):
         self.assertIn("nowe ustalenia", cli._project_notes())
         self.assertEqual(cli._project_notes_file().name, "Codo.md")
 
+    def test_project_notes_from_repo_root_and_other_tools(self):
+        root = Path.cwd()
+        (root / ".git").mkdir()
+        (root / "AGENTS.md").write_text("zasady repo", encoding="utf-8")
+        sub = root / "apka"
+        sub.mkdir()
+        (sub / "CLAUDE.md").write_text("zasady apki", encoding="utf-8")
+        os.chdir(sub)
+        with patch.object(cli.Path, "home", return_value=root.parent):
+            notes = cli._project_notes()
+            self.assertIn("zasady repo", notes)
+            self.assertIn("zasady apki", notes)
+            self.assertLess(notes.index("zasady repo"), notes.index("zasady apki"))
+            self.assertEqual(cli._project_notes_file().name, "CLAUDE.md")
+            (sub / "Codo.md").write_text("zasady codo", encoding="utf-8")
+            self.assertIn("zasady codo", cli._project_notes())
+            self.assertNotIn("zasady apki", cli._project_notes())
+        with patch.object(cli.Path, "home", return_value=sub):
+            self.assertNotIn("zasady repo", cli._project_notes())
+
+    def test_typed_ahead_message_joins_running_turn(self):
+        cli.SESSION["queued"] = ["zrób też Androida", "/model"]
+        messages = []
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cli._take_queued_into(messages), 1)
+        self.assertEqual(cli.SESSION["queued"], ["/model"])
+        self.assertEqual(messages[0]["role"], "user")
+        self.assertIn("zrób też Androida", messages[0]["content"])
+        self.assertIn("dopisane", out.getvalue())
+        cli.SESSION["queued"] = []
+
+    def test_step_stream_feeds_text_and_returns_final(self):
+        lines = [b'{"t":"ping"}\n', b'{"t":"d","text":"Cze"}\n', b'{"t":"d","text":"\\u015b\\u0107"}\n',
+                 b'{"t":"done","data":{"message":{"role":"assistant","content":"Cze\\u015b\\u0107"}}}\n']
+        got = []
+        cli._STEP_SINK.fn, cli._STEP_SINK.restart = got.append, None
+        try:
+            data = cli._read_step_stream(iter(lines))
+        finally:
+            cli._STEP_SINK.fn = None
+        self.assertEqual("".join(got), "Cześć")
+        self.assertEqual(data["message"]["content"], "Cześć")
+        with self.assertRaises(cli.ApiError) as err:
+            cli._read_step_stream(iter([b'{"t":"error","status":402,"detail":{"code":"x"}}\n']))
+        self.assertEqual(err.exception.status, 402)
+        with self.assertRaises(cli.ApiError):
+            cli._read_step_stream(iter([b'{"t":"d","text":"urwane"}\n']))
+
+    def test_plan_limit_switches_to_qwen_and_keeps_working(self):
+        models = ([("anthropic/claude-fable-5-2", "Fable", "base"), ("madd-llm/qwen4-35b-a3b", "Qwen4-35B-A3B", "free")], None)
+        err = cli.ApiError(402, {"code": "INSUFFICIENT_CREDITS", "detail": "Budżet się wyczerpał. Odnowi się 1.01 o 00:00."})
+        with patch.object(cli, "provider", return_value="domaai"), patch.object(cli, "fetch_models", return_value=models):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(cli._limit_fallback(err, "anthropic/claude-fable-5-2"), "madd-llm/qwen4-35b-a3b")
+            self.assertIn("Pracuję dalej na Qwen4-35B-A3B", out.getvalue())
+            self.assertIn("Odnowi się 1.01", out.getvalue())
+            self.assertIsNone(cli._limit_fallback(err, "madd-llm/qwen4-35b-a3b"))
+            self.assertIsNone(cli._limit_fallback(cli.ApiError(403, "x"), "anthropic/claude-fable-5-2"))
+        cli.SESSION.pop("limit_fallback", None)
+
+    def test_step_stream_counts_tokens_live_including_thinking(self):
+        before = cli.LIVE.tokens
+        lines = [b'{"t":"th","n":360}\n', b'{"t":"d","text":"' + b"x" * 36 + b'"}\n',
+                 b'{"t":"done","data":{"message":{"role":"assistant","content":"x"}}}\n']
+        cli._STEP_SINK.fn = cli._STEP_SINK.restart = None
+        cli._read_step_stream(iter(lines))
+        self.assertEqual(cli.LIVE.tokens - before, 110)
+        self.assertEqual(cli._STEP_SINK.counted, 110)
+        cli.LIVE.add_tokens(-cli.LIVE.tokens)
+
     def test_header_keeps_marker_for_old_updaters(self):
         # Starsze wersje i instalatory sprawdzają „doma” w nagłówku pobranego pliku.
         head = (Path(os.environ.get("CODO_FILE") or Path(__file__).resolve().parents[1] / "static/cli/doma")).read_bytes()[:200]

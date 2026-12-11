@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.0
+
+- **Answers stream live.** You see the model's answer as it is written instead of waiting for the whole step. The connection gets a keep-alive every 10 seconds, so a model that thinks for minutes no longer looks frozen or times out. With an older server Codo falls back to the previous way on its own.
+- **The token counter moves in real time.** It counts while the model writes and while it thinks, including subagents, and settles on the exact number when the step ends.
+- **A plan limit no longer stops the work.** When the limit for a paid model is used up in the middle of a task, Codo switches to the DomaAI Qwen4 model and repeats the same step, so the task goes on. `/model` brings back your model once the limit renews. The message talks about the plan limit instead of credits.
+- **Type while Codo works.** A message you send during a task reaches the model at its next step, so you can steer without stopping it. Slash commands still wait for the end of the task.
+- **Project instructions from other tools.** Besides `Codo.md`, Codo reads `AGENTS.md` and `CLAUDE.md`, from the repository root down to the current folder; the nearest folder wins.
+- **General requests get done.** "This is weak", "polish it" or "extend it" now starts a review and real changes with tests instead of questions. Codo asks only before irreversible or outward steps such as deleting data, deploying or publishing.
+- **The status line shows the new model right after `/model`.**
+
 ## 0.34.1
 
 Three changes in this release came from the community. Thank you @Furox-Art, @friedman-max and @Yin123-ybh.
