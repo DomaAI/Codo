@@ -223,6 +223,13 @@ jobs:
           Single files, no Python needed. Or install with one line: `curl -fsSL https://github.com/DomaAI/codo/releases/latest/download/install.sh | bash` (macOS, Linux) and `irm https://github.com/DomaAI/codo/releases/latest/download/install.ps1 | iex` (Windows).
 
           The packages install `/usr/bin/codo`. The same files are also here without the version in the name (`codo_amd64.deb`, `codo.x86_64.rpm`, ...) for links to the latest release.
+
+          ### Signatures
+
+          - Windows: `codo-windows-x64.exe` and `CodoSetup-x64.exe` are signed by MADD Marcin Kisieliński (Azure Artifact Signing).
+          - macOS: `codo-macos-arm64` and `codo-macos-x64` are signed with Developer ID (MADD Marcin Kisielinski, Y7C73KH665) and notarized by Apple.
+          - Linux: every file has a GPG signature (`.asc`), and so does `SHA256SUMS`. Key `codo-release-key.asc`, fingerprint `245E 27E5 8668 98C1 D035  2B63 C0B1 8525 C8E3 BF4E`:
+            `gpg --import codo-release-key.asc && gpg --verify SHA256SUMS.asc SHA256SUMS && sha256sum -c --ignore-missing SHA256SUMS`
           NOTES
           sed -i "s/@VER@/${GITHUB_REF_NAME#v}/g" notes.md
       - name: Create or update the release
