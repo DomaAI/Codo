@@ -266,6 +266,21 @@ class Codo017Tests(unittest.TestCase):
         self.assertEqual(cli._STEP_SINK.counted, 110)
         cli.LIVE.add_tokens(-cli.LIVE.tokens)
 
+    def test_step_falls_back_when_server_refuses_stream(self):
+        calls = []
+
+        def fake_call(creds, path, body):
+            calls.append(path)
+            if path.endswith("/stream"):
+                raise cli.ApiError(403, "Token poza swoim zakresem")
+            return {"message": {"role": "assistant", "content": "ok"}}
+        cli._STREAM_STATE["off"] = False
+        with patch.object(cli, "provider", return_value="domaai"), patch.object(cli, "api_call", side_effect=fake_call):
+            self.assertEqual(cli.api_step({}, {"messages": []})["message"]["content"], "ok")
+            cli.api_step({}, {"messages": []})
+        self.assertEqual(calls, ["/cli/agent/step/stream", "/cli/agent/step", "/cli/agent/step"])
+        cli._STREAM_STATE["off"] = False
+
     def test_header_keeps_marker_for_old_updaters(self):
         # Starsze wersje i instalatory sprawdzają „doma” w nagłówku pobranego pliku.
         head = (Path(os.environ.get("CODO_FILE") or Path(__file__).resolve().parents[1] / "static/cli/doma")).read_bytes()[:200]

@@ -4182,7 +4182,9 @@ def api_step(creds: dict, body: dict) -> dict:
         try:
             return api_call(creds, "/cli/agent/step/stream", body)
         except ApiError as e:
-            if e.status not in (404, 405):
+            # 404/405: serwer bez strumienia; 403 „poza zakresem”: token urządzenia nie zna jeszcze tej trasy
+            scope = e.status == 403 and "zakres" in str(e.detail)
+            if e.status not in (404, 405) and not scope:
                 raise
             _STREAM_STATE["off"] = True     # starszy serwer
     return api_call(creds, "/cli/agent/step", body)
