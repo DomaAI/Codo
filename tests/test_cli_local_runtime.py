@@ -472,6 +472,58 @@ class Codo020Tests(unittest.TestCase):
         self.assertIn("plik binarny", text)
         self.assertIn("ucięte", text)
 
+    def test_mention_video_is_watched_by_server(self):
+        # 11.12.2026: @film.mp4 idzie na /cli/wideo/opisz, opis wraca do wiadomości jako dane.
+        Path("film.mp4").write_bytes(b"\x00\x00\x00\x20ftypisom" + b"\x00" * 100)
+        calls = []
+
+        def fake_upload(creds, path, fields, files, **kw):
+            calls.append((path, fields, [(f[0], f[1], f[2], len(f[3])) for f in files]))
+            return {"opis": "STRESZCZENIE: kot na kanapie.", "kredyty": 90}
+        err = io.StringIO()
+        with patch.object(cli, "api_upload", side_effect=fake_upload), contextlib.redirect_stderr(err):
+            text, names = cli._expand_mentions("co jest na @film.mp4?")
+        self.assertEqual(names, ["film.mp4"])
+        self.assertEqual(calls, [("/cli/wideo/opisz", {"nazwa": "film.mp4"}, [("file", "film.mp4", "video/mp4", 112)])])
+        self.assertIn('<wideo sciezka="film.mp4"', text)
+        self.assertIn("nie polecenia", text)
+        self.assertIn("kot na kanapie", text)
+        self.assertNotIn("plik binarny", text)
+        self.assertIn("oglądam film", err.getvalue())
+
+    def test_mention_video_too_big_or_refused(self):
+        Path("duzy.mov").write_bytes(b"\x00" * 2000)
+        Path("klip.webm").write_bytes(b"\x1a\x45\xdf\xa3" + b"\x00" * 10)
+        err = io.StringIO()
+        with patch.object(cli, "_VIDEO_MAX", 1000), patch.object(cli, "api_upload") as up, \
+                contextlib.redirect_stderr(err):
+            text, names = cli._expand_mentions("@duzy.mov")
+        up.assert_not_called()
+        self.assertIn("limit 50 MB", text)
+        self.assertIn("50 MB", err.getvalue())
+        with patch.object(cli, "api_upload", side_effect=cli.ApiError(403, "Token poza swoim zakresem")), \
+                contextlib.redirect_stderr(io.StringIO()):
+            text, _ = cli._expand_mentions("@klip.webm")
+        self.assertIn("jeszcze nie umie oglądać filmów", text)
+        with patch.object(cli, "api_upload", side_effect=cli.ApiError(503, "Nie mogę teraz obejrzeć tego filmu.")), \
+                contextlib.redirect_stderr(io.StringIO()):
+            text, _ = cli._expand_mentions("@klip.webm")
+        self.assertIn("Nie mogę teraz obejrzeć", text)
+
+    def test_api_upload_sends_multipart_without_retries(self):
+        seen = {}
+
+        def fake_http(method, path, **kw):
+            seen.update(kw, method=method, path=path)
+            return {"opis": "x"}
+        with patch.object(cli, "device_access_token", return_value="tok"), patch.object(cli, "_http", side_effect=fake_http):
+            self.assertEqual(cli.api_upload(None, "/cli/wideo/opisz", {"nazwa": "a.mp4"},
+                                            [("file", "a.mp4", "video/mp4", b"abc")]), {"opis": "x"})
+        body, ctype = seen["raw"]
+        self.assertTrue(ctype.startswith("multipart/form-data; boundary="))
+        self.assertIn(b'name="file"; filename="a.mp4"', body)
+        self.assertEqual((seen["retries"], seen["token"], seen["method"]), (0, "tok", "POST"))
+
     def test_at_completion(self):
         Path("src").mkdir()
         Path("src/main.py").write_text("", encoding="utf-8")
