@@ -4,6 +4,10 @@
 
 - **`codo skills --json`** prints installed skills as a JSON array for scripts and CI checks (#69).
 
+## 0.35.2
+
+- **Signed downloads on macOS and Linux too.** The macOS single files are signed with Developer ID and notarized by Apple, so Gatekeeper opens them without the "unidentified developer" block. Every Linux file (single files, `.deb`, `.rpm`) and `SHA256SUMS` come with a GPG signature (`.asc`); the public key is `codo-release-key.asc` in each release. Windows files stay signed as in 0.35.1.
+
 ## 0.35.1
 
 - **Signed Windows downloads.** `codo.exe` and the Windows installer are now digitally signed (MADD Marcin Kisieliński, Azure Artifact Signing), so Windows SmartScreen no longer shows an "unknown publisher" warning for them. The macOS and Linux builds are unchanged.

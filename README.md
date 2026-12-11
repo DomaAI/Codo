@@ -496,9 +496,10 @@ Or from PowerShell, without downloading an `.exe`:
 irm https://github.com/DomaAI/Codo/releases/latest/download/install.ps1 | iex
 ```
 
-> Windows 11 Smart App Control and some browsers block programs from publishers they do not know
-> yet. Code signing for the Windows files is on its way. Until then the PowerShell command above
-> works everywhere. After it, `codo ui` opens the Codo window.
+> All downloads are signed: the Windows files by MADD Marcin Kisieliński (Azure Artifact Signing),
+> the macOS single files with Developer ID and Apple notarization, and the Linux files with GPG
+> (`*.asc`, key `codo-release-key.asc`, fingerprint `245E 27E5 8668 98C1 D035  2B63 C0B1 8525 C8E3 BF4E`).
+> After installing, `codo ui` opens the Codo window.
 
 The installer downloads `codo` from the latest release, checks its SHA-256 sum against
 `SHA256SUMS` and puts it in `~/.local/bin` (Windows: `%LOCALAPPDATA%\Codo\bin`). You can also download
