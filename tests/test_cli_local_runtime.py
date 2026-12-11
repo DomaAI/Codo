@@ -615,19 +615,32 @@ class Codo020MaratonTests(unittest.TestCase):
         self.assertIn("nieukończone zadania", calls[1][1]["content"])
 
     def test_network_error_retries_and_fatal_stops(self):
-        seq = ["net", 402]
+        # 11.12.2026: limit planu (402) nie kończy maratonu, tylko czeka na odnowienie i pracuje dalej;
+        # kończy dopiero błąd, którego czekanie nie naprawi (401).
+        import itertools
+        seq = ["net", 402, 401]
 
         def fake(creds, messages, model, auto_yes, **kw):
             cli.SESSION["turn_error"] = seq.pop(0)
             return False
+        out = io.StringIO()
         with patch.object(cli, "agent_turn", side_effect=fake), patch.object(cli.time if hasattr(cli, "time") else __import__("time"), "sleep"), \
-                patch("time.sleep"), patch("time.monotonic", side_effect=[0, 0, 0, 0, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]), \
-                contextlib.redirect_stdout(io.StringIO()):
+                patch("time.sleep"), patch("time.monotonic", side_effect=itertools.count(0, 10_000)), \
+                contextlib.redirect_stdout(out):
             rc = cli.marathon({}, "g", None, True)
         self.assertEqual(rc, 1)
+        self.assertEqual(seq, [])
         st = cli._wjson("stan.json")
-        self.assertEqual(st["status"], "brak kredytów")
+        self.assertEqual(st["status"], "wylogowane")
         self.assertEqual(st["segments"], 1)
+        self.assertIn("Limit planu wyczerpany", out.getvalue())
+
+    def test_no_default_time_or_credit_limit(self):
+        # 11.12.2026: zadania trwają 24 h i dłużej, a płatne plany nie mają kredytów: domyślnie bez limitów.
+        self.assertEqual(cli._WORK_BUDGET_DEFAULT, 0)
+        self.assertEqual(cli._WORK_HOURS_DEFAULT, 0)
+        self.assertEqual(cli._TEAM_POLICY["budget_kr"], 0)
+        self.assertEqual(cli._TEAM_POLICY["hours"], 0)
 
     def test_budget_and_stall_limits(self):
         def spend(messages):
