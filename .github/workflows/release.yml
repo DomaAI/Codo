@@ -13,7 +13,7 @@ env:
   AZURE_CLIENT_ID: 8231e8ac-a9e9-4206-9b47-c96ad850b9e4
   SIGN_ENDPOINT: https://neu.codesigning.azure.net/
   SIGN_ACCOUNT: maddcodo
-  SIGN_PROFILE: ""
+  SIGN_PROFILE: "codo-public"
 jobs:
   binaries:
     environment: release   # the Azure federated credential trusts this environment only
