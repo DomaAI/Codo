@@ -565,17 +565,20 @@ and notarized by Apple and updating itself:
 ## Quick start
 
 ```bash
-codo login        # choose how Codo talks to a model
+codo login        # log in or create a DomaAI account, then choose the models
 cd your-project
 codo              # interactive session in this folder
 ```
 
-On the first start Codo asks you to trust the folder and shows the sign in options:
+Codo works with a DomaAI account; the Free plan is enough. On the first start Codo asks for your
+email and the 6-digit code it sends you, and creates the account if the address is new. With a plan
+that includes DomaAI models you can start right away. Otherwise choose where the models come from:
 
 1. **MaddLabs account**, free credits to start (see below)
 2. **Your own API key** or a local model (Ollama, LM Studio)
 3. **Agents on this computer**: Claude Code, Codex or Gemini CLI on your existing plan
-4. **DomaAI account**, which adds phone control and the DomaAI agent
+
+Then Codo asks you to trust the folder.
 
 More ways to run it:
 

@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.35.3
 
-- **`codo skills --json`** prints installed skills as a JSON array for scripts and CI checks (#69).
+- **Codo works with a DomaAI account.** On macOS, Windows and Linux you log in or create a free DomaAI account before the first task; the Free plan is enough. In the terminal `codo login` asks for your email and the 6-digit code from the email, and creates the account if the address is new (`codo login email` goes straight there, `codo login domaai` keeps the browser login). Without an account `codo`, `codo -p`, `codo work`, `codo team` and `codo mcp` stop with a short message on stderr, so scripts get a clean exit code. `codo help`, `codo version`, `codo status`, `codo login`, `codo update` and `codo doctor` work without an account. MaddLabs models, your own API keys, local models and agents from this computer still work after you log in. The app window and the Mac app already required the account.
+- **Videos in `@` mentions.** `@clip.mp4` in a message is watched on the server and its description reaches the model as data.
+- **`codo skills --json`** prints installed skills as a JSON array for scripts and CI checks (#69). Thank you @Furox-Art.
 
 ## 0.35.2
 
