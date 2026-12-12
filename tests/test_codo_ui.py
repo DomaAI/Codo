@@ -726,6 +726,7 @@ class CodoUiTests(unittest.TestCase):
         self.assertEqual(code, 200)
         items = json.loads(body)["items"]
         self.assertEqual(items[0]["id"], end["convo_id"])
+        self.assertIn("atrapa", items[0]["model"])   # twarz rozmowy w panelu bocznym: logo modelu, jak na Macu
 
         # zgoda: komenda czeka na kartę, „Tak” ją uruchamia, edycja pliku przychodzi z diffem
         c.send({"type": "send", "text": "zapisz notatkę i sprawdź"})

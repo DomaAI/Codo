@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.6
+
+The app window on Windows and Linux (`codo ui`, the Codo shortcut) now looks and works like Codo for Mac:
+
+- **Your name in the greeting.** "Good evening, Anna" uses the name from your DomaAI account (or your system account), not the computer name. When your agent has your name, the line under it says "Your agent thinks with …".
+- **Each conversation shows who worked in it.** A conversation with a DomaAI model shows your agent's face; one with another model shows an orb in that maker's colours with its logo in the corner.
+- **Conversations are grouped by day** (Today, Yesterday, Previous 7 days, Previous 30 days, Older) with short times (5m, 3h, 2d).
+- **Recent in this project.** The start screen lists the last three conversations of the folder under the suggestions; a click opens one.
+- **A new tab in Chats is called "New chat".**
+
 ## 0.35.5
 
 - **`codo host` needs a DomaAI account too.** `codo host install` asks you to log in first (email and the 6-digit code), so agents moved to a server or another computer run under your account. A host service or Docker container that starts without an account no longer restarts in a loop: it waits, `codo host status` says it is waiting for the account (exit code 3), and the agents start a few seconds after you log in there with `codo login`.
