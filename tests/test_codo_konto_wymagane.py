@@ -203,5 +203,61 @@ class LogowanieKodem(Base):
             self.assertEqual(cli.login_konto_domaai(), 1)
 
 
+class Gospodarz(Base):
+    def test_install_bez_konta_odmowiony(self):
+        with patch.object(cli, "_host_service", side_effect=AssertionError):
+            code, out, err = run_main("host", "install")
+        self.assertEqual(code, 1)
+        self.assertIn("codo login", err)
+
+    def test_install_z_kontem(self):
+        self.konto()
+        with patch.object(cli, "_host_service", return_value="ok") as svc:
+            code, _out, _err = run_main("host", "install")
+        self.assertEqual(code, 0)
+        svc.assert_called_once_with("install")
+
+    def test_run_czeka_na_konto_zamiast_konczyc_usluge(self):
+        stan = iter([False, False, False, True])
+        with patch.object(cli, "domaai_konto", side_effect=lambda: next(stan)), \
+                patch("time.sleep") as sleep, patch.object(cli.AgentHost, "run", return_value=0) as run, \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(cli.host_main(["run"]), 0)
+        self.assertEqual(sleep.call_count, 2)
+        run.assert_called_once()
+        self.assertIn("codo login", err.getvalue())
+
+    def test_run_z_kontem_rusza_od_razu(self):
+        self.konto()
+        with patch("time.sleep", side_effect=AssertionError), patch.object(cli.AgentHost, "run", return_value=0):
+            self.assertEqual(cli.host_main(["run"]), 0)
+
+    def test_status_mowi_ze_czeka_na_konto(self):
+        stan = iter([False, False, True])
+        sprawdzone = []
+
+        def konto():
+            v = next(stan)
+            if not v and sprawdzone.append(1) is None and len(sprawdzone) == 2:   # pierwsze sprawdzenie jest przed znacznikiem
+                self.assertTrue(cli._host_czeka_na_konto())
+                with patch.object(cli, "_host_call", return_value=None):
+                    code, out, _err = run_main("host", "status")
+                self.assertEqual(code, 3)
+                self.assertIn("codo login", out)
+            return v
+
+        with patch.object(cli, "domaai_konto", side_effect=konto), patch("time.sleep"), \
+                patch.object(cli.AgentHost, "run", return_value=0), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.host_main(["run"]), 0)
+        self.assertFalse(cli._host_czeka_na_konto())
+        self.assertFalse((cli.HOST_DIR / "czeka-na-konto").exists())
+
+    def test_status_bez_gospodarza(self):
+        with patch.object(cli, "_host_call", return_value=None):
+            code, out, _err = run_main("host", "status")
+        self.assertEqual(code, 1)
+        self.assertIn("codo host install", out)
+
+
 if __name__ == "__main__":
     unittest.main()

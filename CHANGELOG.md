@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.5
+
+- **`codo host` needs a DomaAI account too.** `codo host install` asks you to log in first (email and the 6-digit code), so agents moved to a server or another computer run under your account. A host service or Docker container that starts without an account no longer restarts in a loop: it waits, `codo host status` says it is waiting for the account (exit code 3), and the agents start a few seconds after you log in there with `codo login`.
+- **A paid model that is down no longer stops the task.** When the provider of a paid model answers 502, 503 or 529 (for example it is overloaded or out of service), Codo moves to the DomaAI Qwen4 model and repeats the same step, with a short note. `/model` brings back your model. Before, only a used-up plan limit did that.
+- **Server errors show in the app window.** A failed step used to end in the window as "Codo finished without an answer"; now you see the reason, and a model switch shows which model took over.
+- **Tabs in the app window.** Each tab is a conversation: `+` opens a new one, a click switches and resumes it, `×` closes it. Up to 12 tabs are kept between sessions.
+- **The window has the new DomaAI mark.**
+
 ## 0.35.3
 
 - **Codo works with a DomaAI account.** On macOS, Windows and Linux you log in or create a free DomaAI account before the first task; the Free plan is enough. In the terminal `codo login` asks for your email and the 6-digit code from the email, and creates the account if the address is new (`codo login email` goes straight there, `codo login domaai` keeps the browser login). Without an account `codo`, `codo -p`, `codo work`, `codo team` and `codo mcp` stop with a short message on stderr, so scripts get a clean exit code. `codo help`, `codo version`, `codo status`, `codo login`, `codo update` and `codo doctor` work without an account. MaddLabs models, your own API keys, local models and agents from this computer still work after you log in. The app window and the Mac app already required the account.

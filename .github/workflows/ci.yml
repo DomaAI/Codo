@@ -189,7 +189,12 @@ jobs:
       - name: Agent host starts and answers
         run: |
           docker run -d --name codo-host codo:ci
-          for i in $(seq 1 20); do docker exec codo-host codo host status && ok=1 && break; sleep 1; done
+          # Without a DomaAI account the host stays up and waits (status exit code 3), it does not restart in a loop.
+          for i in $(seq 1 20); do rc=0; docker exec codo-host codo host status || rc=$?; [ "$rc" = 3 ] && waits=1 && break; sleep 1; done
+          [ "${waits:-}" = 1 ] || { docker logs codo-host; docker rm -f codo-host; exit 1; }
+          # After login (here: an account file) the agents start on their own.
+          docker exec codo-host sh -c 'echo "{\"email\": \"ci@example.com\", \"plan\": \"free\"}" > /home/codo/.config/doma/account.json'
+          for i in $(seq 1 30); do docker exec codo-host codo host status && ok=1 && break; sleep 1; done
           docker logs codo-host
           docker rm -f codo-host
           [ "${ok:-}" = 1 ]
