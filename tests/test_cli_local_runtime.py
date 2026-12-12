@@ -256,6 +256,31 @@ class Codo017Tests(unittest.TestCase):
             self.assertIsNone(cli._limit_fallback(cli.ApiError(403, "x"), "anthropic/claude-fable-5-2"))
         cli.SESSION.pop("limit_fallback", None)
 
+    def test_provider_outage_switches_to_qwen_and_tells_the_window(self):
+        # 11.12.2026: brak salda u Anthropic = 502 przy każdym Claude; okno pisało „Codo zakończyło bez odpowiedzi”.
+        models = ([("anthropic/claude-opus-5-5", "Opus", "base"), ("madd-llm/qwen4-35b-a3b", "Qwen4-35B-A3B", "free")], None)
+        err = cli.ApiError(502, "Model chwilowo niedostępny — spróbuj ponownie.")
+        events = []
+        had_model = cli.SESSION.get("model")
+        with patch.object(cli, "provider", return_value="domaai"), patch.object(cli, "fetch_models", return_value=models), \
+                patch.object(cli, "_app_emit", side_effect=lambda kind, **d: events.append((kind, d))):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(cli._limit_fallback(err, "anthropic/claude-opus-5-5"), "madd-llm/qwen4-35b-a3b")
+            self.assertIn("Qwen4-35B-A3B", out.getvalue())
+            self.assertEqual(events[0][0], "fallback")
+            self.assertEqual(events[0][1]["model"], "madd-llm/qwen4-35b-a3b")
+            self.assertIsNone(cli._limit_fallback(cli.ApiError(400, "zła prośba"), "anthropic/claude-opus-5-5"))
+        cli.SESSION.pop("limit_fallback", None)
+        cli.SESSION.pop("model", None) if had_model is None else cli.SESSION.__setitem__("model", had_model)
+
+    def test_window_falls_back_to_qwen_without_a_chosen_backup(self):
+        with patch.object(cli, "load_settings", return_value={}), patch.object(cli, "provider", return_value="domaai"):
+            self.assertEqual(cli._backup_brain(502, {"anthropic/claude-opus-5-5"}), "madd-llm/qwen4-35b-a3b")
+            self.assertIsNone(cli._backup_brain(502, {"anthropic/claude-opus-5-5", "madd-llm/qwen4-35b-a3b"}))
+            self.assertIsNone(cli._backup_brain(400, {"anthropic/claude-opus-5-5"}))
+        with patch.object(cli, "load_settings", return_value={"backup_brain_off": True}):
+            self.assertIsNone(cli._backup_brain(502, {"anthropic/claude-opus-5-5"}))
+
     def test_step_stream_counts_tokens_live_including_thinking(self):
         before = cli.LIVE.tokens
         lines = [b'{"t":"th","n":360}\n', b'{"t":"d","text":"' + b"x" * 36 + b'"}\n',
