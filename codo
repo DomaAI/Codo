@@ -33088,16 +33088,38 @@ def _host_setup_chat(name: str, args: list) -> int:
     return 0
 
 
-def _host_czekaj_na_konto(co: float = 30.0) -> None:
+def _host_czeka_na_konto() -> bool:
+    """codo host run żyje, ale czeka na konto DomaAI (znacznik z PID-em procesu gospodarza)."""
+    try:
+        pid = int((HOST_DIR / "czeka-na-konto").read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return False
+    return _pid_alive(pid)
+
+
+def _host_czekaj_na_konto(co: float = 5.0) -> None:
     """codo host run bez konta DomaAI nie uruchamia agentów (Codo działa tylko z kontem), ale też nie kończy usługi:
     systemd i launchd nie wpadają w pętlę restartów. Gospodarz czeka, aż konto się pojawi (codo login na serwerze
-    albo przeniesienie agentów z Maca, które wysyła konto), i wtedy rusza sam."""
+    albo przeniesienie agentów z Maca, które wysyła konto), i wtedy rusza sam. Znacznik pozwala codo host status
+    powiedzieć „czeka na konto” zamiast „nie działa”."""
     import time
     if domaai_konto():
         return
+    znak = HOST_DIR / "czeka-na-konto"
+    try:
+        HOST_DIR.mkdir(parents=True, exist_ok=True)
+        znak.write_text(str(os.getpid()), encoding="utf-8")
+    except OSError:
+        pass
     print(_L(KONTO_WYMAGANE_TEKST) + _L(" Agenci ruszą sami po zalogowaniu."), file=sys.stderr, flush=True)
-    while not domaai_konto():
-        time.sleep(co)
+    try:
+        while not domaai_konto():
+            time.sleep(co)
+    finally:
+        try:
+            znak.unlink()
+        except OSError:
+            pass
     print(_L("Konto DomaAI jest, uruchamiam agentów."), file=sys.stderr, flush=True)
 
 
@@ -33154,8 +33176,14 @@ def host_main(args: list) -> int:
     if sub == "status":
         r = _host_call({"cmd": "state"})
         if "--json" in args or "--json" in sys.argv:   # główny parser zabiera --json z argumentów
+            if not r and _host_czeka_na_konto():
+                print(json.dumps({"ok": False, "waiting": "account", "error": "czeka na konto DomaAI"}, ensure_ascii=False))
+                return 3
             print(json.dumps(r or {"ok": False, "error": "nie działa"}, ensure_ascii=False))
             return 0 if r else 1
+        if not r and _host_czeka_na_konto():
+            print(_L("Gospodarz agentów działa i czeka na konto DomaAI. Zaloguj się na tym komputerze: codo login"))
+            return 3
         if not r:
             print(_L("Gospodarz agentów nie działa. Uruchom: codo host install"))
             return 1
@@ -55848,6 +55876,7 @@ _EN = {
 "agenci z tego komputera": "agents from this computer",
 " Agenci ruszą sami po zalogowaniu.": " The agents start on their own after you log in.",
 "Konto DomaAI jest, uruchamiam agentów.": "The DomaAI account is here, starting the agents.",
+"Gospodarz agentów działa i czeka na konto DomaAI. Zaloguj się na tym komputerze: codo login": "The agent host is running and waiting for a DomaAI account. Log in on this computer: codo login",
 "1. Tak, uruchom jednorazowo (y)": "1. Yes, run once (y)",
 "{0}. Nie, podam inne wskazówki (Esc)": "{0}. No, I'll give other instructions (Esc)",
 "  Środowisko: ": "  Environment: ",

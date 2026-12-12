@@ -232,6 +232,32 @@ class Gospodarz(Base):
         with patch("time.sleep", side_effect=AssertionError), patch.object(cli.AgentHost, "run", return_value=0):
             self.assertEqual(cli.host_main(["run"]), 0)
 
+    def test_status_mowi_ze_czeka_na_konto(self):
+        stan = iter([False, False, True])
+        sprawdzone = []
+
+        def konto():
+            v = next(stan)
+            if not v and sprawdzone.append(1) is None and len(sprawdzone) == 2:   # pierwsze sprawdzenie jest przed znacznikiem
+                self.assertTrue(cli._host_czeka_na_konto())
+                with patch.object(cli, "_host_call", return_value=None):
+                    code, out, _err = run_main("host", "status")
+                self.assertEqual(code, 3)
+                self.assertIn("codo login", out)
+            return v
+
+        with patch.object(cli, "domaai_konto", side_effect=konto), patch("time.sleep"), \
+                patch.object(cli.AgentHost, "run", return_value=0), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.host_main(["run"]), 0)
+        self.assertFalse(cli._host_czeka_na_konto())
+        self.assertFalse((cli.HOST_DIR / "czeka-na-konto").exists())
+
+    def test_status_bez_gospodarza(self):
+        with patch.object(cli, "_host_call", return_value=None):
+            code, out, _err = run_main("host", "status")
+        self.assertEqual(code, 1)
+        self.assertIn("codo host install", out)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,7 +2,7 @@
 
 ## 0.35.5
 
-- **`codo host` needs a DomaAI account too.** `codo host install` asks you to log in first (email and the 6-digit code), so agents moved to a server or another computer run under your account. A host service that starts without an account no longer restarts in a loop: it waits, checks every 30 seconds and starts the agents as soon as you log in there with `codo login`.
+- **`codo host` needs a DomaAI account too.** `codo host install` asks you to log in first (email and the 6-digit code), so agents moved to a server or another computer run under your account. A host service or Docker container that starts without an account no longer restarts in a loop: it waits, `codo host status` says it is waiting for the account (exit code 3), and the agents start a few seconds after you log in there with `codo login`.
 - **A paid model that is down no longer stops the task.** When the provider of a paid model answers 502, 503 or 529 (for example it is overloaded or out of service), Codo moves to the DomaAI Qwen4 model and repeats the same step, with a short note. `/model` brings back your model. Before, only a used-up plan limit did that.
 - **Server errors show in the app window.** A failed step used to end in the window as "Codo finished without an answer"; now you see the reason, and a model switch shows which model took over.
 - **Tabs in the app window.** Each tab is a conversation: `+` opens a new one, a click switches and resumes it, `×` closes it. Up to 12 tabs are kept between sessions.

@@ -531,7 +531,7 @@ and messengers, as a non-root user. Settings and logins live in a volume:
 ```bash
 docker run -d --name codo --restart unless-stopped \
   -v codo-config:/home/codo/.config/doma ghcr.io/domaai/codo
-docker exec -it codo codo login      # once
+docker exec -it codo codo login      # once: the agents start a few seconds after you log in
 docker exec -it codo codo host status
 # the agent in the current folder (it runs as uid 1000 inside the container)
 docker run --rm -it --entrypoint codo -v codo-config:/home/codo/.config/doma -v "$PWD:/work" ghcr.io/domaai/codo
