@@ -25,8 +25,8 @@ class ImieDoPowitania(unittest.TestCase):
         self.addCleanup(lambda: self.acc.unlink(missing_ok=True))
 
     def test_imie_z_konta_domaai(self):
-        self.acc.write_text(json.dumps({"email": "a@example.com", "name": "Marcin Kowalski", "plan": "free"}), encoding="utf-8")
-        self.assertEqual(cli._user_first_name(), "Marcin")
+        self.acc.write_text(json.dumps({"email": "a@example.com", "name": "Anna Nowak", "plan": "free"}), encoding="utf-8")
+        self.assertEqual(cli._user_first_name(), "Anna")
 
     def test_email_zamiast_imienia_nie_jest_imieniem(self):
         self.acc.write_text(json.dumps({"email": "a@example.com", "name": "a@example.com", "plan": "free"}), encoding="utf-8")
