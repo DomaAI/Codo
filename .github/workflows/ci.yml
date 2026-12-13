@@ -13,6 +13,8 @@ jobs:
         include:
           - { os: ubuntu-22.04, python: "3.9" }    # oldest supported; newer runner images no longer carry it
           - { os: ubuntu-latest, python: "3.13" }
+          - { os: ubuntu-latest, python: "3.14" }
+          - { os: ubuntu-latest, python: "3.15" }   # the Docker image runs on 3.15
           - { os: macos-latest, python: "3.13" }
     runs-on: ${{ matrix.os }}
     steps:
