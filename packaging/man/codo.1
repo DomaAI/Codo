@@ -100,8 +100,15 @@ prints the version, working directory, selected model (or null for the server de
 account kind and detected agent IDs as one JSON object.
 .SH SETTINGS
 .TP
-.BI "codo model " [id]
+.BR "codo model " [\fIid\fR|\-\-json]
 Choose the model; without an id, list the available ones.
+.B \-\-json
+prints the available models as one JSON object with
+.IR models " (each with " id " and " label "), " default " and " chosen
+(the model saved in settings, or null) and never asks anything;
+on a network or account error it prints an object with
+.I error
+and exits with code 1.
 .TP
 .B codo update
 Update to the latest release.
