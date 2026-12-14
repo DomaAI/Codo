@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.8
+
+- **`codo model --json`** prints the models available on your plan as one JSON object (`models` with `id` and `label`, `default`, and `chosen`, the model saved in settings when it is on that list, or null) for scripts, CI and editor plugins. It never asks anything; on a network or account error it prints `{"error": "..."}` and exits 1 (#81). Shell completion offers `--json` after `codo model`. Thanks to @pkray2012 (#84).
+
 ## 0.35.6
 
 The app window on Windows and Linux (`codo ui`, the Codo shortcut) now looks and works like Codo for Mac:

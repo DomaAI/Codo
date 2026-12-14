@@ -599,7 +599,7 @@ codo -c                   # resume the last conversation here
 codo -p "task" --json     # print mode for scripts and CI
 codo ui                   # the app window
 codo agents               # coding agents found on this computer
-codo model                # every model you can use right now
+codo model [--json]       # every model you can use right now (--json for scripts and CI)
 codo team run "goal"      # an agent team in separate git copies
 codo work "goal" --bg     # marathon in the background, with budget and time limits
 codo host                 # always-on agents and messengers on a server
@@ -637,6 +637,17 @@ codo model                         # every model you can use right now
 
 Models from your own accounts are written as `@account/model`, agents as `agent:claude`,
 `agent:codex` and `agent:gemini`.
+
+`codo model --json` prints the same list as one JSON object for scripts, CI and editor plugins, and never asks
+anything, even in a terminal:
+
+```json
+{"models": [{"id": "lopus", "label": "Lopus"}, {"id": "agent:codex", "label": "Codex"}], "default": "lopus", "chosen": null}
+```
+
+`chosen` is the model saved in your settings (`codo model ID`) when it is on the list, or `null` when the default is used. On a network
+or account error it prints `{"error": "..."}` to stdout and exits with code 1. Only model IDs and names are
+printed, never API keys or account addresses.
 
 ## Security
 
