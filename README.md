@@ -630,7 +630,7 @@ prepaid balance at [maddlabs.co](https://maddlabs.co), or switch to your own key
 codo login openai                  # also: anthropic, xai, google, mistral, deepseek, groq, openrouter
 codo login ollama                  # local models, no key
 codo login endpoint http://localhost:8000/v1
-codo accounts                      # list, add, remove, use
+codo accounts [--json]             # list, add, remove, use (--json for scripts, without keys)
 codo agents                        # Claude Code, Codex and Gemini CLI found on this computer
 codo model                         # every model you can use right now
 ```
@@ -648,6 +648,16 @@ anything, even in a terminal:
 `chosen` is the model saved in your settings (`codo model ID`) when it is on the list, or `null` when the default is used. On a network
 or account error it prints `{"error": "..."}` to stdout and exits with code 1. Only model IDs and names are
 printed, never API keys or account addresses.
+
+`codo accounts --json` prints the connected API accounts as a JSON array for scripts, one object per account,
+and an empty array `[]` when none is connected:
+
+```json
+[{"id": "xai", "name": "xAI", "model": "grok-4", "base_url": "https://api.x.ai/v1", "active": true, "has_key": true}]
+```
+
+`active` is true for the active account while Codo uses your own accounts (`codo accounts use NAME`). `has_key`
+only says whether a key is saved; the key itself, or any part of it, is never printed.
 
 ## Security
 
