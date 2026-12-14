@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 # Kept up to date by .github/ci/update-packages.sh on every release.
-$version  = '0.35.6'
-$checksum = '94716962b98e70adc251ce1f08da6caff61f99c2a139d9ce72cfad29337cff60'
+$version  = '0.35.8'
+$checksum = '9a165ac1f4dc2c4ddc3313bf8ff6c4823a840f43d6d95fed312478d3300432b2'
 $toolsDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 
 # The single file codo.exe; Chocolatey adds a shim for it, so 'codo' works in any new terminal.

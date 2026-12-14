@@ -1,7 +1,7 @@
 # Maintainer: DomaAI <https://github.com/DomaAI>
 # Kept up to date by .github/ci/update-packages.sh on every release.
 pkgname=codo-bin
-pkgver=0.35.6
+pkgver=0.35.8
 pkgrel=1
 pkgdesc="Team of AI agents on the plans you already pay for: Claude Code, Codex, Gemini CLI, any API or a local model"
 arch=('x86_64' 'aarch64')
@@ -12,8 +12,8 @@ conflicts=('codo')
 options=('!strip' '!debug')
 source_x86_64=("codo-linux-x64-$pkgver::https://github.com/DomaAI/Codo/releases/download/v$pkgver/codo-linux-x64")
 source_aarch64=("codo-linux-arm64-$pkgver::https://github.com/DomaAI/Codo/releases/download/v$pkgver/codo-linux-arm64")
-sha256sums_x86_64=('5005ea68793138d06e284d9c0fd41181599cd5871e4f2edab3439b2191daee80')
-sha256sums_aarch64=('8f322332940a5e288f0b3d8ecf335c7eddb82d58bc4978352fc60adf91babf6c')
+sha256sums_x86_64=('6332626999f1338e206932db952f6b9dfa78222a31d3b7e2316df7360c7bc16c')
+sha256sums_aarch64=('33f168e62dcfa1a4e7fce937866e84204cf836db9b3e9c4c0591301eeac718b8')
 
 package() {
   local bin=codo-linux-x64-$pkgver
