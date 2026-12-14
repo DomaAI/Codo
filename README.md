@@ -645,7 +645,7 @@ anything, even in a terminal:
 {"models": [{"id": "lopus", "label": "Lopus"}, {"id": "agent:codex", "label": "Codex"}], "default": "lopus", "chosen": null}
 ```
 
-`chosen` is the model saved in your settings (`codo model ID`), or `null` when the default is used. On a network
+`chosen` is the model saved in your settings (`codo model ID`) when it is on the list, or `null` when the default is used. On a network
 or account error it prints `{"error": "..."}` to stdout and exits with code 1. Only model IDs and names are
 printed, never API keys or account addresses.
 

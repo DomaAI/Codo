@@ -49,7 +49,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.35.7"
+VERSION = "0.35.8"
 APP_NAME = "Codo"
 PROJECT_NOTES = "Codo.md"        # pamięć projektu; DOMAAI.md czytany dla zgodności
 DEFAULT_API_URL = "https://bymadd.pl"
@@ -14492,9 +14492,12 @@ def cmd_model_json() -> int:
         print(json.dumps({"error": _L("Brak dostępnych modeli dla tego konta. Sprawdź plan i konfigurację w webie.")},
                          ensure_ascii=False))
         return 1
-    chosen = load_settings().get(_model_key())
+    # `chosen` bierzemy z listy modeli, nie wprost z ustawień (tam leżą też klucze API):
+    # zapisany model, o ile jest na liście, inaczej null.
+    saved = load_settings().get(_model_key())
+    chosen = next((m[0] for m in models if m[0] == saved), None)
     print(json.dumps({"models": [{"id": m[0], "label": m[1]} for m in models],
-                      "default": default or None, "chosen": chosen or None}, ensure_ascii=False))
+                      "default": default or None, "chosen": chosen}, ensure_ascii=False))
     return 0
 
 
