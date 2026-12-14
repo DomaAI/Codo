@@ -86,7 +86,8 @@ class ModelJson(unittest.TestCase):
         self.assertEqual(code, 1)
         data = json.loads(out)
         self.assertEqual(list(data), ["error"])
-        self.assertIn("offline", data["error"])
+        self.assertTrue(data["error"])
+        self.assertNotIn("offline", out)  # a fixed message, never the raw error text
         self.assertNotIn("\x1b[", data["error"])
 
     def test_account_error_is_json_and_secrets_are_masked(self):
@@ -94,7 +95,10 @@ class ModelJson(unittest.TestCase):
         with patch.object(cli, "fetch_models", side_effect=err):
             code, out = run_main("model", "--json")
         self.assertEqual(code, 1)
-        self.assertIn("error", json.loads(out))
+        data = json.loads(out)
+        self.assertIn("error", data)
+        self.assertEqual(data["status"], 401)
+        self.assertIn("codo login", data["error"])
         self.assertNotIn("abcdefghijklmnopqrstuvwxyz0123", out)
         self.assertNotIn("sk-live-abcdefghijklmnop", out)
 

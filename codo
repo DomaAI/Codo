@@ -14486,7 +14486,15 @@ def cmd_model_json() -> int:
     try:
         models, default = fetch_models()
     except Exception as e:  # noqa: BLE001
-        print(json.dumps({"error": _mask_secrets(_plain(describe_error(e)))}, ensure_ascii=False))
+        # Stały komunikat zamiast treści błędu: odpowiedź serwera albo wyjątek mogą nieść token.
+        if isinstance(e, ApiError):
+            status = int(e.status) if isinstance(e.status, int) else 0
+            msg = (_L("Konto DomaAI nie jest zalogowane albo sesja wygasła. Zaloguj się: codo login")
+                   if status in (401, 403) else _Lf("Serwer DomaAI odpowiedział błędem {0}.", status))
+            print(json.dumps({"error": msg, "status": status}, ensure_ascii=False))
+        else:
+            print(json.dumps({"error": _L("Brak połączenia z DomaAI. Sprawdź internet i spróbuj ponownie.")},
+                             ensure_ascii=False))
         return 1
     if not models:
         print(json.dumps({"error": _L("Brak dostępnych modeli dla tego konta. Sprawdź plan i konfigurację w webie.")},
@@ -57014,6 +57022,8 @@ _EN.update({
     "Wpisz swoje imię.": "Enter your first name.",
     "Imię musi mieć od 3 do 100 znaków.": "The name needs 3 to 100 characters.",
     "Brak połączenia z DomaAI. Sprawdź internet i spróbuj ponownie.": "No connection to DomaAI. Check the internet and try again.",
+    "Konto DomaAI nie jest zalogowane albo sesja wygasła. Zaloguj się: codo login": "The DomaAI account is not logged in or the session has expired. Log in: codo login",
+    "Serwer DomaAI odpowiedział błędem {0}.": "The DomaAI server answered with error {0}.",
     "To konto jest zablokowane. Napisz do nas: kontakt@madd.im.": "This account is blocked. Write to us: kontakt@madd.im.",
     "Konto jest zamrożone. Odmroź je w DomaAI w przeglądarce.": "The account is frozen. Unfreeze it in DomaAI in the browser.",
     "Konto czeka na usunięcie. Przywróć je w DomaAI w przeglądarce.": "The account is waiting to be deleted. Restore it in DomaAI in the browser.",
