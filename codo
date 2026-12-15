@@ -4141,15 +4141,40 @@ def logout_endpoint(acct: str | None = None) -> int:
     return 0
 
 
+def _public_base_url(raw) -> str:
+    """Adres konta do wypisania: tylko schemat, host, port i ścieżka (#86).
+    Dane logowania (user:token@), zapytanie (?key=...) i fragment (#...) mogą nieść sekret, więc adres
+    składamy na nowo z części urlsplit, nigdy nie oddajemy surowego napisu. Bez schematu albo hosta,
+    przy braku adresu, innym typie niż tekst lub adresie, którego nie da się rozebrać: pusty napis.
+    Port, który nie jest liczbą 0-65535: tylko schemat i host, bez portu i ścieżki."""
+    if not isinstance(raw, str) or not raw.strip():
+        return ""
+    try:
+        parts = urllib.parse.urlsplit(raw.strip())
+        scheme, host = parts.scheme.lower(), parts.hostname or ""
+    except ValueError:
+        return ""
+    if not scheme or not host:
+        return ""
+    if ":" in host:
+        host = f"[{host}]"
+    try:
+        port = parts.port
+    except ValueError:
+        return f"{scheme}://{host}"
+    return f"{scheme}://{host}" + (f":{port}" if port is not None else "") + parts.path
+
+
 def cmd_accounts_json() -> int:
     """`codo accounts --json`: podłączone konta API dla skryptów, tablica JSON (#79).
-    Pola wybrane wprost z listy; klucz API nigdy nie trafia na wyjście, nawet jego część."""
+    Pola wybrane wprost z listy; klucz API nigdy nie trafia na wyjście, nawet jego część.
+    base_url bez danych logowania, zapytania i fragmentu (_public_base_url)."""
     d = _endpoints_load()
     active = d.get("aktywne") if provider() == "endpoint" else None
     out = []
     for a, ep in d["konta"].items():
         out.append({"id": a, "name": str(ep.get("name") or "") or None, "model": str(ep.get("model") or "") or None,
-                    "base_url": str(ep.get("base_url") or ""), "active": a == active,
+                    "base_url": _public_base_url(ep.get("base_url")), "active": a == active,
                     "has_key": bool(ep.get("api_key"))})
     print(json.dumps(out, ensure_ascii=False))
     return 0

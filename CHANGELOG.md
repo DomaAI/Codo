@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **`codo accounts --json`** prints the connected API accounts as a JSON array (`id`, `name`, `model`, `base_url`, `active`, `has_key`) for scripts, or `[]` when none is connected. The API key is never printed, not even a part of it (#79). Shell completion offers `add`, `remove`, `use` and `--json` after `codo accounts`.
+- **`codo accounts --json`** prints the connected API accounts as a JSON array (`id`, `name`, `model`, `base_url`, `active`, `has_key`) for scripts, or `[]` when none is connected. The API key is never printed, not even a part of it, and `base_url` is printed without user info, query or fragment, so a token kept in the address stays out too (#79). Shell completion offers `add`, `remove`, `use` and `--json` after `codo accounts`.
 
 ## 0.35.8
 

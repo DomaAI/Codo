@@ -98,6 +98,55 @@ class AccountsJson(unittest.TestCase):
         self.assertEqual([a["active"] for a in json.loads(out)], [False, False, False])
         self.assertNoKey(out)
 
+    def _base_urls(self, urls):
+        """Zapisuje konta o podanych adresach i zwraca (wyjście, base_url z JSON-a w tej samej kolejności)."""
+        accounts = {"konta": {f"k{i}": {"base_url": u, "api_key": XAI_KEY, "name": f"K{i}", "model": "m"}
+                              for i, u in enumerate(urls)}, "aktywne": None}
+        self._write(accounts)
+        code, out = run_main("accounts", "--json")
+        self.assertEqual(code, 0)
+        self.assertNoKey(out)
+        return out, [a["base_url"] for a in json.loads(out)]
+
+    def test_base_url_without_user_info(self):
+        out, urls = self._base_urls(["https://alice:tok3n-SeCrEt@proxy.example.com:8443/v1",
+                                     "https://tok3n-SeCrEt@proxy.example.com/v1",
+                                     "http://alice:tok3n-SeCrEt@[::1]:11434/v1"])
+        self.assertEqual(urls, ["https://proxy.example.com:8443/v1", "https://proxy.example.com/v1",
+                                "http://[::1]:11434/v1"])
+        for piece in ("tok3n", "SeCrEt", "alice", "@"):
+            self.assertNotIn(piece, out)
+
+    def test_base_url_without_query_and_fragment(self):
+        out, urls = self._base_urls(["https://gw.example.com/v1?key=qS3cr3tQ&org=acme#fr4gS3cr3t",
+                                     "https://gw.example.com/v1#fr4gS3cr3t"])
+        self.assertEqual(urls, ["https://gw.example.com/v1", "https://gw.example.com/v1"])
+        for piece in ("qS3cr3tQ", "fr4gS3cr3t", "key=", "acme", "?", "#"):
+            self.assertNotIn(piece, out)
+
+    def test_base_url_with_invalid_port_keeps_scheme_and_host_only(self):
+        out, urls = self._base_urls(["https://alice:tok3n@gw.example.com:p0rtS3cr3t/v1?key=qS3cr3tQ",
+                                     "https://gw.example.com:99999/v1"])
+        self.assertEqual(urls, ["https://gw.example.com", "https://gw.example.com"])
+        for piece in ("p0rtS3cr3t", "99999", "tok3n", "qS3cr3tQ", "/v1"):
+            self.assertNotIn(piece, out)
+
+    def test_base_url_without_scheme_or_host_is_empty(self):
+        out, urls = self._base_urls(["alice:tok3n@gw.example.com/v1?key=qS3cr3tQ",
+                                     "localhost:8000/v1",
+                                     "https://:tok3n@/v1",
+                                     "http://[::1/v1?key=qS3cr3tQ",
+                                     8080])
+        self.assertEqual(urls, ["", "", "", "", ""])
+        for piece in ("tok3n", "qS3cr3tQ", "gw.example.com", "localhost"):
+            self.assertNotIn(piece, out)
+
+    def test_public_base_url_odd_values(self):
+        for raw in (None, "", "   ", 8080, ["https://alice:tok3n@gw.example.com/v1"],
+                    {"url": "https://gw.example.com"}):
+            self.assertEqual(cli._public_base_url(raw), "", raw)
+        self.assertEqual(cli._public_base_url("  HTTPS://GW.Example.com/V1  \n"), "https://gw.example.com/V1")
+
     def test_polish_alias(self):
         self._write()
         code, out = run_main("konta", "--json")

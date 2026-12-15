@@ -97,6 +97,8 @@ prints them as a JSON array with
 .IR id ", " name ", " model ", " base_url ,
 .IR active " and " has_key
 for each account (an empty array when none is connected); the API key is never printed.
+.I base_url
+keeps only the scheme, host, port and path, without user info, query or fragment.
 .TP
 .BR "codo status " [ \-\-json ]
 Account, directory, model and version.

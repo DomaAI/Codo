@@ -657,7 +657,9 @@ and an empty array `[]` when none is connected:
 ```
 
 `active` is true for the active account while Codo uses your own accounts (`codo accounts use NAME`). `has_key`
-only says whether a key is saved; the key itself, or any part of it, is never printed.
+only says whether a key is saved; the key itself, or any part of it, is never printed. `base_url` keeps only the
+scheme, host, port and path, so a token in the address (`https://user:token@host/v1` or `?key=...`) is left out;
+it is `""` when the saved address has no scheme or host, and only scheme and host when the port is not valid.
 
 ## Security
 
