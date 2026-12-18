@@ -6,3 +6,9 @@
 /installer/ @DomaAI
 /Formula/ @DomaAI
 /bucket/ @DomaAI
+/packaging/ @DomaAI
+/Dockerfile @DomaAI
+/flake.nix @DomaAI
+/flake.lock @DomaAI
+/SECURITY.md @DomaAI
+/CONTRIBUTING.md @DomaAI
