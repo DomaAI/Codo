@@ -89,9 +89,16 @@ lists their versions, readiness and install hints as JSON.
 .B codo agents fallback
 sets which of them take over when a plan runs out.
 .TP
-.B codo accounts
+.BR "codo accounts " [ \-\-json ]
 Connected API accounts; a model of an account is written as
 .IR @account/model .
+.B \-\-json
+prints them as a JSON array with
+.IR id ", " name ", " model ", " base_url ,
+.IR active " and " has_key
+for each account (an empty array when none is connected); the API key is never printed.
+.I base_url
+keeps only the scheme, host, port and path, without user info, query or fragment.
 .TP
 .BR "codo status " [ \-\-json ]
 Account, directory, model and version.
