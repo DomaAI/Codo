@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.9
+
+- **`codo accounts --json`** prints the connected API accounts as a JSON array (`id`, `name`, `model`, `base_url`, `active`, `has_key`) for scripts, or `[]` when none is connected. The API key is never printed, not even a part of it, and `base_url` is printed without user info, query or fragment, so a token kept in the address stays out too (#79). Shell completion offers `add`, `remove`, `use` and `--json` after `codo accounts`. Thanks to @pkray2012 (#86).
+
 ## 0.35.8
 
 - **`codo model --json`** prints the models available on your plan as one JSON object (`models` with `id` and `label`, `default`, and `chosen`, the model saved in settings when it is on that list, or null) for scripts, CI and editor plugins. It never asks anything; on a network or account error it prints `{"error": "..."}` and exits 1 (#81). Shell completion offers `--json` after `codo model`. Thanks to @pkray2012 (#84).
