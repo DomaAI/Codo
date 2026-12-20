@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.10
+
+- **`codo work status --json`** prints the state of `codo work` in this folder as one JSON object (`goal`, `status`, `pid`, `started`, `updated`, `segments`, `steps`, `spent`, `budget`, `queue`) for scripts and status bars. `status` is `interrupted` when the work is stored as running but its process is gone. With no work in the folder it prints `{"status": "none"}` and exits 1, like the text version (#80). Thanks to @pkray2012 (#89).
+
 ## 0.35.9
 
 - **`codo accounts --json`** prints the connected API accounts as a JSON array (`id`, `name`, `model`, `base_url`, `active`, `has_key`) for scripts, or `[]` when none is connected. The API key is never printed, not even a part of it, and `base_url` is printed without user info, query or fragment, so a token kept in the address stays out too (#79). Shell completion offers `add`, `remove`, `use` and `--json` after `codo accounts`. Thanks to @pkray2012 (#86).

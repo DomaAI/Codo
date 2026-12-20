@@ -590,6 +590,19 @@ codo work "migrate the API to v2" --hours 8      # marathon with a time limit
 codo work status | codo work log -f | codo work stop
 ```
 
+`codo work status --json` prints the state of the marathon in this folder as one JSON object, for scripts and
+status bars:
+
+```json
+{"goal": "migrate the API to v2", "status": "running", "pid": 4242, "started": "2026-12-20 09:00:00", "updated": "2026-12-20 11:30:00", "segments": 3, "steps": 120, "spent": 0, "budget": 0, "queue": ["update the docs"]}
+```
+
+`status` is the state as `codo work` stores it: `running`, or a Polish word when the work has ended (`zakończona`
+when done, `zatrzymana` when stopped, `budżet` or `czas` at a limit, ...). It is `interrupted` when it says
+`running` but the process is gone (`codo work --resume` picks it up). `queue` lists the queued goals
+(`codo work add`), and a `budget` of `0` means no limit. When this folder never had a `codo work`, it prints
+`{"status": "none"}` and exits with code 1. The plan and the log are not part of the output.
+
 ## Cheat sheet
 
 ```bash
