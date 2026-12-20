@@ -52,6 +52,17 @@ runs it in the background,
 set hard limits.
 .BR "codo work status" ", " "log \-f" ", " "stop" " and " "add"
 show, follow, stop and queue work.
+.B "codo work status \-\-json"
+prints the state as one JSON object with
+.IR goal ", " status ", " pid ", " started ", " updated ,
+.IR segments ", " steps ", " spent ", " budget " and " queue ;
+.I status
+is
+.I interrupted
+when the work is stored as running but its process is gone.
+With no work in the directory it prints
+.B {\(dqstatus\(dq: \(dqnone\(dq}
+and exits 1.
 .TP
 .BI "codo team run " """goal"""
 An agent team: a lead splits the work and every member works in its own git copy,
