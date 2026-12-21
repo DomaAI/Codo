@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.36.4
+
+- **Codo speaks the language you chose.** Before, Codo on Windows and on systems in a language other than English or Polish could start in Polish. Now Polish is used only on a Polish system, and installs that got Polish by mistake switch back once. Choosing a language in the window now switches the engine too: messages, statuses and the language the model answers in.
+- **Every screen is translated in all 18 languages.** That covers about 140 missing texts per language, the plan limits, Settings → Usage and the descriptions of connections, which before stayed in Polish.
+- **The plan limits next to the model picker were redone.** They open above the button and show bars for the session, week and month, your messages, and buttons for the usage details and the plans.
+- **"Meet your agent" shows at most once.** It never opens while you are typing, and it never takes the message you are sending.
+- **Web search only when you ask for it.** The agent no longer searches the web on its own because your text mentions a price or a date. If it thinks a search would help, it asks "Should I search the web for this?" and answers from what you gave it. It no longer adds sources about other products.
+- **A new version shows at once.** When an update is out, an **Update to …** button appears in the top bar of the window. One click downloads it and restarts the window in the new version, after the running task finishes. Settings → Updates → **Update now** does the same; before, it only replaced the file and the window kept the old version.
+- **Nothing is lost on an update or a restart.** Open tabs, their conversations and the text you had not sent yet come back where they were.
+- **The model logo stays after you reopen a conversation.** The line under each answer (time, model, how long it thought) now comes back after a refresh or when you open the conversation from history, and the history list shows which models and agents a conversation used.
+- **Limits of your other accounts.** Next to your DomaAI plan, the limits popover and Settings → Usage show the 5-hour and weekly limits of the Claude and ChatGPT subscriptions you are signed in to on this computer (Claude Code, Codex).
+
 ## 0.36.3
 
 - **Your agent looks like in DomaAI.** The window takes your agent's character and style (liquid or furry) from your DomaAI profile, so a furry agent on iPhone is furry in Codo too. Changing the look in the window saves it to DomaAI as well.
