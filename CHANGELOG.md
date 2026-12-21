@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.36.0
+
+- **Tabs in the Codo window (Windows, Linux) each run their own engine.** The **+** button always opens a new tab, also while Codo is working; a conversation in a background tab keeps going and shows a dot on its tab. Closing a tab stops its engine.
+- **Plush agents.** Agents in the window are soft plush characters by default (the agent creator still offers liquid glass), with three new shapes: Teddy, Drop and Star.
+- **Clearer conversation.** Every answer shows your agent's face and name, a live line in the conversation shows what the agent is doing, thinking is one quiet line you can open, and a plan appears only when it has at least two steps.
+- **Plan limits instead of credits.** The pill next to the message box shows the same usage as the DomaAI app (session, week and month, or messages left today on Free); click it for the bars and when they renew.
+- The window's title bar takes the colour of the app.
+
 ## 0.35.10
 
 - **`codo work status --json`** prints the state of `codo work` in this folder as one JSON object (`goal`, `status`, `pid`, `started`, `updated`, `segments`, `steps`, `spent`, `budget`, `queue`) for scripts and status bars. `status` is `interrupted` when the work is stored as running but its process is gone. With no work in the folder it prints `{"status": "none"}` and exits 1, like the text version (#80). Thanks to @pkray2012 (#89).

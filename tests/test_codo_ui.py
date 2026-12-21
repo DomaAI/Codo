@@ -264,8 +264,8 @@ def pid_alive(pid: int) -> bool:
 class Client:
     """Przeglądarka w miniaturze: żądania z tokenem i słuchacz zdarzeń SSE w tle."""
 
-    def __init__(self, port, token):
-        self.port, self.token = port, token
+    def __init__(self, port, token, tab=""):
+        self.port, self.token, self.tab = port, token, tab
         self.events: "queue.Queue" = queue.Queue()
         self.all: list = []
         self.conn = None
@@ -277,6 +277,8 @@ class Client:
             h["Content-Type"] = "application/json"
         if token and method == "POST":
             h["X-Codo-Token"] = self.token
+            if self.tab:
+                h["X-Codo-Tab"] = self.tab
         h.update(headers or {})
         if token and method == "GET":
             path += ("&" if "?" in path else "?") + "t=" + self.token
@@ -292,7 +294,8 @@ class Client:
 
     def listen(self):
         self.conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
-        self.conn.request("GET", f"/api/events?t={self.token}", headers={"Host": f"127.0.0.1:{self.port}"})
+        self.conn.request("GET", f"/api/events?t={self.token}" + (f"&tab={self.tab}" if self.tab else ""),
+                          headers={"Host": f"127.0.0.1:{self.port}"})
         r = self.resp = self.conn.getresponse()
         assert r.status == 200, r.status
         assert r.getheader("Content-Type").startswith("text/event-stream")
@@ -843,6 +846,35 @@ class CodoUiTests(unittest.TestCase):
         c.close()
         time.sleep(0.3)
         self.assertFalse(pid_alive(engine))
+
+    def test_karty_maja_osobne_silniki(self):
+        """21.12.2026: każda karta okna ma własny app-server, więc rozmowa w jednej karcie nie blokuje drugiej."""
+        c = self._start()
+        c.listen()
+        c.wait("ready")
+        t2 = Client(self.port, self.token, tab="k2test")
+        t2.listen()
+        t2.wait("ready", timeout=20)
+        self.assertEqual(t2.send({"type": "send", "text": "Opisz projekt"})[0], 200)
+        t2.wait("turn_start")
+        end = t2.wait("turn_end", timeout=40)
+        self.assertTrue(end["ok"])
+        self.assertFalse([e for e in c.all if e["type"] in ("ui_user", "turn_start")], "zdarzenia karty 2 w karcie 1")
+        tabs = json.loads(c.req("GET", "/api/tabs")[1])["tabs"]
+        self.assertEqual(set(tabs), {"0", "k2test"})
+        p1, p2 = tabs["0"]["pid"], tabs["k2test"]["pid"]
+        self.assertTrue(p1 and p2 and p1 != p2)
+        self.assertEqual(c.req("POST", "/api/tab/close", {"tab": "k2test"})[0], 200)
+        deadline = time.time() + 15
+        while pid_alive(p2) and time.time() < deadline:
+            time.sleep(0.2)
+        self.assertFalse(pid_alive(p2), "silnik zamkniętej karty nadal działa")
+        self.assertEqual(set(json.loads(c.req("GET", "/api/tabs")[1])["tabs"]), {"0"})
+        t2.close()
+        c.req("POST", "/api/quit", {})
+        self.assertEqual(self.p.wait(20), 0)
+        c.close()
+        self.assertFalse(pid_alive(p1))
 
     def test_restart_silnika(self):
         c = self._start()
