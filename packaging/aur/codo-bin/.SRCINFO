@@ -1,6 +1,6 @@
 pkgbase = codo-bin
 	pkgdesc = Team of AI agents on the plans you already pay for: Claude Code, Codex, Gemini CLI, any API or a local model
-	pkgver = 0.36.1
+	pkgver = 0.36.2
 	pkgrel = 1
 	url = https://github.com/DomaAI/Codo
 	arch = x86_64
@@ -10,9 +10,9 @@ pkgbase = codo-bin
 	conflicts = codo
 	options = !strip
 	options = !debug
-	source_x86_64 = codo-linux-x64-0.36.1::https://github.com/DomaAI/Codo/releases/download/v0.36.1/codo-linux-x64
-	sha256sums_x86_64 = 83c6c43aa3dc9938c886fccb4587381661e7af75d8ce4b6e010988672eab4af6
-	source_aarch64 = codo-linux-arm64-0.36.1::https://github.com/DomaAI/Codo/releases/download/v0.36.1/codo-linux-arm64
-	sha256sums_aarch64 = 7656fefbe487d77e68197271af37234b8ade57943ed688fc1a79919435224269
+	source_x86_64 = codo-linux-x64-0.36.2::https://github.com/DomaAI/Codo/releases/download/v0.36.2/codo-linux-x64
+	sha256sums_x86_64 = 7fd74eaeea1dea6f332cb773adf8191699ce3228494a4c50888182bd23a51046
+	source_aarch64 = codo-linux-arm64-0.36.2::https://github.com/DomaAI/Codo/releases/download/v0.36.2/codo-linux-arm64
+	sha256sums_aarch64 = 659f2a72c9b42360d8d724fc0248c32d49d8c0b069135ee9d7f931948f422705
 
 pkgname = codo-bin
