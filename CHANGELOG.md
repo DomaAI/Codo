@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.3
+
+- **Your agent looks like in DomaAI.** The window takes your agent's character and style (liquid or furry) from your DomaAI profile, so a furry agent on iPhone is furry in Codo too. Changing the look in the window saves it to DomaAI as well.
+
 ## 0.36.2
 
 - **The Codo window updates itself.** It checks for a new version every half hour, downloads it in the background (checked against its SHA-256) and, when no tab is working, starts again in the new version on the same address; the open window reloads by itself. Before, a new version only started after you closed the window. Turn it off with `codo update --auto off`.
