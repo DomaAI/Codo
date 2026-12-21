@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.36.2
+
+- **The Codo window updates itself.** It checks for a new version every half hour, downloads it in the background (checked against its SHA-256) and, when no tab is working, starts again in the new version on the same address; the open window reloads by itself. Before, a new version only started after you closed the window. Turn it off with `codo update --auto off`.
+- **Tabs work like in Chrome.** Open as many as you want: **+** always adds a tab, tabs shrink evenly down to their icon, the active tab stands out, and a tab whose idle engine was released picks its conversation up again when you come back to it.
+- **Agents look like in the DomaAI app.** The same four characters as on iPhone and the web (Sphere, Cube, Cloud shape, Kitten), each agent in its own style from its DomaAI profile: liquid or furry. Faces no longer flicker when a list redraws.
+- **Settings → Usage** shows your plan's limits like the DomaAI app: session, week and month with when they renew and the forecast, the daily limits and what a bigger plan gives.
+- The sidebar keeps your account button centred under Settings, and on a short window the account icons hide whole instead of overlapping.
+
 ## 0.36.1
 
 - **The conversation in the Codo window (Windows, Linux) looks like the Mac app.** Messages are set in Merriweather, each turn has one line with the DomaAI mark saying what the agent is doing (and afterwards "Thought for 3s" or how many steps, click it to open the steps), the answer ends with "Task completed", the time and the model's logo, and your agent's face thinks in a bubble while it works and waits under the last answer for the next task.
