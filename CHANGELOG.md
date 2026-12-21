@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.1
+
+- **The conversation in the Codo window (Windows, Linux) looks like the Mac app.** Messages are set in Merriweather, each turn has one line with the DomaAI mark saying what the agent is doing (and afterwards "Thought for 3s" or how many steps, click it to open the steps), the answer ends with "Task completed", the time and the model's logo, and your agent's face thinks in a bubble while it works and waits under the last answer for the next task.
+
 ## 0.36.0
 
 - **Tabs in the Codo window (Windows, Linux) each run their own engine.** The **+** button always opens a new tab, also while Codo is working; a conversation in a background tab keeps going and shows a dot on its tab. Closing a tab stops its engine.
