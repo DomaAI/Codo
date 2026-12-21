@@ -7,29 +7,29 @@ class Codo < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/DomaAI/Codo/releases/download/v0.36.2/codo-macos-arm64"
-      sha256 "1cac496c2aa8367f13ec7b10c17bffa4ae372fe99a20dc0079b9d2ef40ad5512"
+      url "https://github.com/DomaAI/Codo/releases/download/v0.36.3/codo-macos-arm64"
+      sha256 "31aa72c92ec02796d6bfb46667131f0142565bf1b6c596be2ae2020c0ac599c8"
     end
     on_intel do
-      url "https://github.com/DomaAI/Codo/releases/download/v0.36.2/codo-macos-x64"
-      sha256 "599d0ea3e02dcd6800f4311d643df80e37f0b6c2ae495d7021dea3c41a1882ab"
+      url "https://github.com/DomaAI/Codo/releases/download/v0.36.3/codo-macos-x64"
+      sha256 "424ddfdb0cebf372b1028bef318bafbcb880db3ba70d4aa94fce1b72b4cd7600"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/DomaAI/Codo/releases/download/v0.36.2/codo-linux-arm64"
-      sha256 "659f2a72c9b42360d8d724fc0248c32d49d8c0b069135ee9d7f931948f422705"
+      url "https://github.com/DomaAI/Codo/releases/download/v0.36.3/codo-linux-arm64"
+      sha256 "4c1d7068f042bb74ab8c7c20995a4f447d6b9e9a26dac03bd8363b7895d04957"
     end
     on_intel do
-      url "https://github.com/DomaAI/Codo/releases/download/v0.36.2/codo-linux-x64"
-      sha256 "7fd74eaeea1dea6f332cb773adf8191699ce3228494a4c50888182bd23a51046"
+      url "https://github.com/DomaAI/Codo/releases/download/v0.36.3/codo-linux-x64"
+      sha256 "e0fb477f66176e7045604c97362e187ab3cc0c7c627cf37dad502af026243ae3"
     end
   end
 
   # release-manpage: populated when a release ships codo.1
   resource "manpage" do
-    url "https://github.com/DomaAI/Codo/releases/download/v0.36.2/codo.1"
+    url "https://github.com/DomaAI/Codo/releases/download/v0.36.3/codo.1"
     sha256 "3770832a823623973bbf483b3d6fb30ad2ad3cce25e80f4c29c421e0ab8904c4"
   end
 
