@@ -49,7 +49,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.36.2"
+VERSION = "0.36.3"
 APP_NAME = "Codo"
 PROJECT_NOTES = "Codo.md"        # pamięć projektu; DOMAAI.md czytany dla zgodności
 DEFAULT_API_URL = "https://bymadd.pl"
@@ -12646,7 +12646,8 @@ ODPOWIEDZI W OKNIE (aplikacja Codo, nie terminal). Te zasady mają pierwszeństw
 # jego instrukcje) na KAŻDYM mózgu: modele Codo, własne klucze (GPT, Claude…), agenci
 # Claude Code / Codex / Gemini. Profil z /cli/whoami, kopia w agent.json (0600).
 _AGENT_KEYS = ("agent", "kolor_agenta", "kolory_agenta", "udzialy_kolorow", "kolor_oczu",
-               "przezroczystosc", "przezroczystosc_plynu", "ton", "cechy", "persona", "lopus")
+               "przezroczystosc", "przezroczystosc_plynu", "ton", "cechy", "persona", "lopus",
+               "ksztalt", "styl")   # wygląd jak w DomaAI: postać i styl (płyn albo „futro”, włochaty)
 
 
 def load_agent_profile() -> dict:
@@ -16965,10 +16966,12 @@ def _app_agent(prof: dict | None = None) -> dict:
             "eyes": p.get("kolor_oczu") or "", "glass": int(p.get("przezroczystosc_plynu") or 0),
             "transparency": int(p.get("przezroczystosc") or 0),
             "tone": p.get("ton") or "", "traits": list(p.get("cechy") or []),
-            "shape": load_settings().get("agent_ksztalt") or p.get("ksztalt") or "kula",
-            # styl jak w DomaAI: z profilu agenta („futro” = włochaty, "" = płyn), wybór w oknie go nadpisuje
-            "style": {"futro": "futro", "liquid": ""}.get(load_settings().get("agent_styl") or "",
-                                                         "futro" if p.get("styl") == "futro" else ""),
+            # wygląd jak w DomaAI (iOS, web): postać i styl z profilu agenta („futro” = włochaty, "" = płyn);
+            # ustawienia okna tylko, gdy profil ich nie zna (konto lokalne). Kreator w oknie zapisuje do profilu.
+            "shape": (p.get("ksztalt") if p.get("ksztalt") in _KSZTALTY_AGENTA else None)
+                     or load_settings().get("agent_ksztalt") or "kula",
+            "style": ("futro" if p.get("styl") == "futro" else "") if "styl" in p
+                     else {"futro": "futro", "liquid": ""}.get(load_settings().get("agent_styl") or "", ""),
             "role": _agent_role(),
             "local": not (load_device() or load_creds()),
             "persona_ready": bool(p.get("persona")), "on": load_settings().get("domaai_agent") is not False,
@@ -17468,6 +17471,20 @@ def app_server(creds: dict | None, model: str | None) -> int:
             if "style" in msg:
                 st["agent_styl"] = "liquid" if msg.get("style") == "liquid" else "futro"
             save_settings(st)
+            # Ten sam wygląd w DomaAI (iOS, web): profil agenta na serwerze i jego kopia tutaj
+            body = {"ksztalt": st["agent_ksztalt"]}
+            if "style" in msg:
+                body["styl"] = "" if st["agent_styl"] == "liquid" else "futro"
+            prof = load_agent_profile()
+            if prof.get("agent") and (load_device() or load_creds()):
+                save_agent_profile(dict(prof, **body))
+
+                def _put_look(b=body) -> None:
+                    try:
+                        _http("PUT", "/agent/profil", json_body=b, token=device_access_token(), timeout=15, retries=1)
+                    except Exception:
+                        pass  # nosec B110 — bez sieci zostaje wygląd w tym oknie, DomaAI dostanie go przy następnym zapisie
+                threading.Thread(target=_put_look, daemon=True).start()
             _app_status()
         elif kind == "persona":
             # Agent SI z DomaAI w Codo: włącz/wyłącz jego tożsamość i styl na wszystkich mózgach.
