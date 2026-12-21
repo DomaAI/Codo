@@ -16968,10 +16968,12 @@ def _app_agent(prof: dict | None = None) -> dict:
             "tone": p.get("ton") or "", "traits": list(p.get("cechy") or []),
             # wygląd jak w DomaAI (iOS, web): postać i styl z profilu agenta („futro” = włochaty, "" = płyn);
             # ustawienia okna tylko, gdy profil ich nie zna (konto lokalne). Kreator w oknie zapisuje do profilu.
-            "shape": (p.get("ksztalt") if p.get("ksztalt") in _KSZTALTY_AGENTA else None)
-                     or load_settings().get("agent_ksztalt") or "kula",
-            "style": ("futro" if p.get("styl") == "futro" else "") if "styl" in p
-                     else {"futro": "futro", "liquid": ""}.get(load_settings().get("agent_styl") or "", ""),
+            # Konto lokalne (bez DomaAI): wybór z okna w ustawieniach jest jedynym źródłem.
+            "shape": ((p.get("ksztalt") if p.get("ksztalt") in _KSZTALTY_AGENTA and (load_device() or load_creds()) else None)
+                      or load_settings().get("agent_ksztalt") or p.get("ksztalt") or "kula"),
+            "style": (("futro" if p.get("styl") == "futro" else "") if "styl" in p and (load_device() or load_creds())
+                      else {"futro": "futro", "liquid": ""}.get(load_settings().get("agent_styl") or "",
+                                                               "futro" if p.get("styl") == "futro" else "")),
             "role": _agent_role(),
             "local": not (load_device() or load_creds()),
             "persona_ready": bool(p.get("persona")), "on": load_settings().get("domaai_agent") is not False,
