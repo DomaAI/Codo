@@ -383,6 +383,79 @@ class CodoUiTests(unittest.TestCase):
         self.p, self.url, self.port, self.token = start_ui(self.proj, self.env, *extra)
         return Client(self.port, self.token)
 
+    def test_okno_samo_sie_aktualizuje_i_wstaje_na_tym_samym_porcie(self):
+        """Okno żyje dniami: nowa wersja z serwera pobiera się w tle (SHA-256), a gdy nic nie pracuje,
+        okno wstaje od nowa w nowej wersji na tym samym porcie i z tym samym tokenem (przeglądarka
+        przeładowuje się sama). Wcześniej nowa wersja ruszała dopiero po ręcznym zamknięciu okna."""
+        import hashlib
+        bindir = self.root / "bin"
+        bindir.mkdir()
+        script = bindir / "codo"
+        src = Path(SCRIPT).read_bytes()
+        script.write_bytes(src)
+        new = re.sub(rb'^VERSION = "[^"]+"', b'VERSION = "9.9.9"', src, count=1, flags=re.M)
+        sha = hashlib.sha256(new).hexdigest().encode()
+
+        class Upd(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                body = {"/cli/info": json.dumps({"version": "9.9.9"}).encode(), "/cli/doma": new,
+                        "/cli/doma.sha256": sha + b"  doma\n"}.get(self.path.split("?")[0])
+                self.send_response(200 if body is not None else 404)
+                self.send_header("Content-Length", str(len(body or b"")))
+                self.end_headers()
+                self.wfile.write(body or b"")
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Upd)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        self.env.update(DOMA_API_URL=f"http://127.0.0.1:{srv.server_address[1]}", CODO_UI_UPDATE_EVERY="5",
+                        CODO_UI_UPDATE_QUIET="1")
+        p = subprocess.Popen([sys.executable, str(script), "ui", str(self.proj), "--no-browser"], env=self.env,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             encoding="utf-8")
+        self.p = p
+        url = None
+        deadline = time.time() + 90
+        while time.time() < deadline and url is None:
+            line = p.stdout.readline()
+            if not line:
+                break
+            url = re.search(r"http://127\.0\.0\.1:(\d+)/\?t=([\w-]+)", line)
+        self.assertIsNotNone(url, p.stderr.read() if p.poll() is not None else "")
+        self.port, self.token = int(url.group(1)), url.group(2)
+        threading.Thread(target=lambda: [None for _ in p.stdout], daemon=True).start()
+        c = Client(self.port, self.token)
+        c.listen()
+        c.wait("ready")
+        self.assertEqual(c.wait("ui_update")["version"], "9.9.9")
+        p.wait(60)   # stary proces kończy się sam, nowy przejmuje port
+        info = None
+        deadline = time.time() + 90
+        while time.time() < deadline:
+            try:
+                code, body, _ = c.req("GET", "/api/info")
+                if code == 200:
+                    info = json.loads(body)
+                    break
+            except OSError:
+                pass
+            time.sleep(0.5)
+        self.assertIsNotNone(info, "nowa wersja okna nie wstała")
+        self.assertEqual(info["version"], "9.9.9")
+        self.assertNotEqual(info["pid"], p.pid)
+        self.assertIn(b'VERSION = "9.9.9"', script.read_bytes())
+        self.assertEqual(c.req("GET", "/api/info", token=False)[0], 403)   # ten sam token, nie otwarte dla wszystkich
+        c.req("POST", "/api/quit", {})
+        deadline = time.time() + 20
+        while time.time() < deadline and pid_alive(info["pid"]):
+            time.sleep(0.3)
+        self.assertFalse(pid_alive(info["pid"]))
+        self.p = None
+        c.close()
+
     def test_token_host_i_origin_sa_sprawdzane(self):
         c = self._start()
         self.assertEqual(c.req("GET", "/", token=False)[0], 403)
