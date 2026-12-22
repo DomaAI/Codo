@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.36.6
+## 0.36.7
 
 - **Codo opens like an app on Windows.** The Start menu and desktop shortcut start the Codo window and nothing else: no console window next to it. Windows Terminal ignored "Run minimized", so a black terminal stayed open. Installs from before this version close that terminal right after start; the new installer avoids it entirely.
 - **The Codo logo in the window and on the taskbar.** The window used a plain purple "C"; now it shows the same agent icon as the app on macOS.
