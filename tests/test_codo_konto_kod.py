@@ -97,7 +97,7 @@ class Serwer:
             return 200, {"status": "success"}
         if path == "/cli/pair/token":
             return 200, {"access_token": "urz", "expires_in": 180}
-        if path == "/cli/whoami":
+        if path.split("?")[0] == "/cli/whoami":
             return 200, {"imie": "Ala Kowalska", "email": "a•••a@example.com", "plan": "max", "saldo": 100}
         return 404, {"detail": "brak"}
 
@@ -331,7 +331,7 @@ def test_mozg_z_domaai_trafia_do_profilu_agenta(serwer, monkeypatch):
 
     def http(method, path, *, token=None, json_body=None, **_kw):
         zapisy.append((method, path, json_body))
-        if path == "/cli/whoami":
+        if path.split("?")[0] == "/cli/whoami":
             return {"agent": "Nova", "plan": "max"}
         return {}
     monkeypatch.setattr(cli, "_http", http)

@@ -241,7 +241,7 @@ class AgentKreatorTests(unittest.TestCase):
 
         def fake_http(method, path, **kw):
             calls.append((method, path, kw.get("json_body")))
-            return {"agent": "Nova", "kolor_agenta": "#7C5CFF", "persona": "x"} if path == "/cli/whoami" else {}
+            return {"agent": "Nova", "kolor_agenta": "#7C5CFF", "persona": "x"} if path.split("?")[0] == "/cli/whoami" else {}
 
         with patch.object(cli, "device_access_token", return_value="tok"), \
              patch.object(cli, "_http", side_effect=fake_http), \
