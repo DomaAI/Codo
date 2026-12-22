@@ -59,6 +59,12 @@ jobs:
             extra=(--icon assets/codo.ico --version-file version.txt)
           fi
           pyinstaller --onefile --name codo --collect-data certifi --hidden-import certifi "${extra[@]}" codo_main.py
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # codo-app.exe: the Start menu and desktop shortcut, opens the window without a console
+            command -v gcc >/dev/null || choco install mingw -y --no-progress >/dev/null
+            (cd installer && windres codo-app.rc -O coff -o ../codo-app.res)
+            gcc -municode -mwindows -O2 -s -Wall installer/codo-app.c codo-app.res -o dist/codo-app.exe
+          fi
           mkdir -p out
           if [ -f dist/codo.exe ]; then cp dist/codo.exe "out/${{ matrix.name }}"; else cp dist/codo "out/${{ matrix.name }}"; fi
       - name: Azure login for signing (OIDC)
@@ -106,6 +112,7 @@ jobs:
           choco install innosetup -y --no-progress | Out-Null
           $ver = (Select-String -Path codo -Pattern '^VERSION = "([^"]+)"').Matches[0].Groups[1].Value
           Copy-Item dist/codo.exe out/codo.exe
+          Copy-Item dist/codo-app.exe out/codo-app.exe
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$ver" "/DSourceExe=..\out\codo.exe" installer\codo.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
           Get-Item out/CodoSetup-x64.exe | Format-List Name, Length

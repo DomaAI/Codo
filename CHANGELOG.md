@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.36.6
+
+- **Codo opens like an app on Windows.** The Start menu and desktop shortcut start the Codo window and nothing else: no console window next to it. Windows Terminal ignored "Run minimized", so a black terminal stayed open. Installs from before this version close that terminal right after start; the new installer avoids it entirely.
+- **The Codo logo in the window and on the taskbar.** The window used a plain purple "C"; now it shows the same agent icon as the app on macOS.
+- **Settings no longer flicker.** Your agent, the other settings pages and the agent creator redrew themselves on every click and on every event from the engine, so faces blinked and the page jumped. Now only what changed is updated: faces stay drawn and change colour smoothly, and your scroll position and cursor stay where they were.
+- **Sign out at the bottom of Settings.** Under the Codo card, with your account's email. After signing out, Codo shows the sign-in and sign-up screen right away.
+- **A new look for the Windows installer,** with the same lava of code as on domaai.pl and in the macOS disk image.
+
 ## 0.36.5
 
 - **Questions look the same everywhere.** When Codo asks for your approval, or an agent or the team lead asks you something, the question opens in one clear card like in the DomaAI apps: a quiet label, the question in grey and your answer in full colour. After you answer, the card stays in the conversation with your decision.
