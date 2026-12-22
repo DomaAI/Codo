@@ -1,0 +1,41 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:"Geist Mono";src:url(css/GeistMono-latin-pl.woff2) format("woff2");font-weight:100 900}
+html,body{margin:0;overflow:hidden}
+.v{position:relative;background:radial-gradient(120% 90% at 50% 46%,#ffffff 0%,#fbfaf8 45%,#f5f1ec 100%);overflow:hidden}
+#lawa{position:absolute;inset:0;z-index:0}
+.ag{position:absolute;z-index:2;filter:drop-shadow(0 8px 14px rgba(90,60,220,.28))}
+.podest{position:absolute;z-index:1;border-radius:50%;background:radial-gradient(closest-side,rgba(232,50,30,.16),rgba(255,107,36,.05) 60%,transparent)}
+</style></head><body>
+<div class="v" id="v"><canvas id="lawa"></canvas><span class="podest" id="podest"></span><img class="ag" id="ag" src="logo.png"></div>
+<script>
+/* Lawa z kodu jak na domaai.pl/codo i w tle DMG (scripts/dmg/zrodlo/tlo-lawa.html), tu dla instalatora Windows.
+   ?w=164&h=314&tryb=duzy  albo  ?w=55&h=55&tryb=maly ; skalę daje deviceScaleFactor */
+var P=new URLSearchParams(location.search),W=+P.get('w'),H=+P.get('h'),maly=P.get('tryb')==='maly',dpr=window.devicePixelRatio||1;
+var v=document.getElementById('v');v.style.width=W+'px';v.style.height=H+'px';
+var cv=document.getElementById('lawa'),cx=cv.getContext('2d');cv.style.width=W+'px';cv.style.height=H+'px';cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+var ag=document.getElementById('ag'),pd=document.getElementById('podest');
+var A=maly?Math.round(W*.66):Math.round(W*.5),ax=(W-A)/2,ay=maly?(H-A)/2-1:H*.40-A/2;
+ag.style.cssText+='left:'+ax+'px;top:'+ay+'px;width:'+A+'px;height:'+A+'px';
+if(!maly){pd.style.cssText='left:'+(W/2-A*.75)+'px;top:'+(ay+A+A*.18)+'px;width:'+(A*1.5)+'px;height:'+(A*.22)+'px';}else pd.style.display='none';
+var KOD="const agent = await codo.agent('Luna'); const plan = await agent.planuj(cel); for (const krok of plan){ const wynik = await krok.wykonaj(); if (krok.wymagaZgody) await zgoda(krok); raport.dodaj(wynik); } codo.zainstaluj('C:\\Program Files'); export default { model: 'lopus', jezyk: 'pl', dane: 'UE' }; while (!gotowe) { krok++; } ";
+var fs=maly?6:8,cw=fs*.62,ch=fs*1.25,cols=Math.ceil(W/cw),rows=Math.ceil(H/ch);
+var zn=[];for(var y=0;y<rows;y++){var off=(y*37)%KOD.length;for(var x=0;x<cols;x++)zn.push(KOD[(off+x)%KOD.length]);}
+// bąble: [x, y, promień] względem rozmiaru; duży panel: wzdłuż boków, góra i dół; środek z agentem czysty
+var B=maly?[[0,0,.30],[1,1,.28]]:
+  [[.02,.07,.22],[.98,.16,.16],[.06,.30,.10],[1.0,.40,.12],[.0,.60,.18],[.96,.66,.16],[.12,.86,.16],[.90,.92,.22],[.50,1.03,.16],[.48,-.03,.12],[.30,.97,.08],[.70,.02,.07]];
+var WOLNE=maly?[[W/2,ay+A/2,A*.62]]:[[W/2,ay+A/2,A*1.05],[W/2,ay+A*1.35,A*.7]];
+function sst(a,b,x){x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
+var lo=document.createElement('canvas');lo.width=cols;lo.height=rows;var lx=lo.getContext('2d'),img=lx.createImageData(cols,rows),d=img.data,jasne=[],brzeg=[];
+for(var yy=0;yy<rows;yy++){var py=yy*ch+ch*.5;for(var xx=0;xx<cols;xx++){var px=xx*cw+cw*.5,f=0,i;
+ for(i=0;i<B.length;i++){var R0=B[i][2]*W*(maly?1.0:0.74),dx=px-B[i][0]*W,dy=(py-B[i][1]*H)*1.15;f+=R0*R0/(dx*dx+dy*dy+1);}
+ for(i=0;i<WOLNE.length;i++){var e=Math.hypot(px-WOLNE[i][0],(py-WOLNE[i][1])*1.1)/WOLNE[i][2];f*=sst(.8,1.25,e);}
+ var n=yy*cols+xx,o=n*4;
+ if(f>=.8){var k=Math.min(1,(f-.8)/2.4),u;if(k<.5){u=k*2;d[o]=255-25*u;d[o+1]=150-100*u;d[o+2]=55-30*u;}else{u=(k-.5)*2;d[o]=230-90*u;d[o+1]=50-32*u;d[o+2]=25-15*u;}d[o+3]=235;jasne.push(n);}
+ else if(f>.46){var e2=(f-.46)/.34;d[o]=255;d[o+1]=125;d[o+2]=40;d[o+3]=e2*e2*150;brzeg.push(n,e2);}else d[o+3]=0;}}
+lx.putImageData(img,0,0);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(lo,0,0,cols*cw,rows*ch);
+document.fonts.load('600 '+fs+'px "Geist Mono"').then(function(){
+ cx.font='600 '+fs+'px "Geist Mono",ui-monospace,monospace';cx.textBaseline='top';
+ cx.fillStyle='rgba(255,236,205,.9)';jasne.forEach(function(n){cx.fillText(zn[n],(n%cols)*cw,((n/cols)|0)*ch)});
+ cx.fillStyle='#f0581c';for(var i=0;i<brzeg.length;i+=2){var n=brzeg[i];cx.globalAlpha=.25+.75*brzeg[i+1];cx.fillText(zn[n],(n%cols)*cw,((n/cols)|0)*ch);}cx.globalAlpha=1;
+ document.title='gotowe';});
+</script></body></html>

@@ -9,6 +9,9 @@
 #ifndef SourceExe
   #define SourceExe "..\out\codo.exe"
 #endif
+#ifndef SourceApp
+  #define SourceApp "..\out\codo-app.exe"
+#endif
 
 [Setup]
 AppId={{6E0C2F7B-4D1A-4B8E-9C3D-C0D0A11C0D01}
@@ -84,17 +87,19 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "codo.exe"; Flags: ignoreversion
+; codo-app.exe: a small GUI program that starts "codo.exe okno" without a console (installer/codo-app.c)
+Source: "{#SourceApp}"; DestDir: "{app}"; DestName: "codo-app.exe"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-; "Codo": the app window (Edge/Chrome app mode), the console starts minimized
-Name: "{autoprograms}\Codo"; Filename: "{app}\codo.exe"; Parameters: "okno"; WorkingDir: "{%USERPROFILE}"; Comment: "Codo"; Flags: runminimized
+; "Codo": the app window like on macOS, no console (codo-app.exe starts "codo.exe okno" without one)
+Name: "{autoprograms}\Codo"; Filename: "{app}\codo-app.exe"; WorkingDir: "{%USERPROFILE}"; IconFilename: "{app}\codo-app.exe"; Comment: "Codo"
 ; "Codo Terminal": the agent in a terminal, like on Linux and macOS
 Name: "{autoprograms}\Codo Terminal"; Filename: "{cmd}"; Parameters: "/k ""{app}\codo.exe"""; WorkingDir: "{%USERPROFILE}"; IconFilename: "{app}\codo.exe"; Comment: "Codo in a terminal"
-Name: "{autodesktop}\Codo"; Filename: "{app}\codo.exe"; Parameters: "okno"; WorkingDir: "{%USERPROFILE}"; Flags: runminimized; Tasks: desktopicon
+Name: "{autodesktop}\Codo"; Filename: "{app}\codo-app.exe"; WorkingDir: "{%USERPROFILE}"; IconFilename: "{app}\codo-app.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\codo.exe"; Parameters: "okno"; WorkingDir: "{%USERPROFILE}"; Description: "{cm:LaunchProgram,Codo}"; Flags: nowait postinstall skipifsilent runminimized
+Filename: "{app}\codo-app.exe"; WorkingDir: "{%USERPROFILE}"; Description: "{cm:LaunchProgram,Codo}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 const EnvKey = 'Environment';
