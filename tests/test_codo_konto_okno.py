@@ -56,7 +56,7 @@ class Atrapa:
             return {"status": "success"}
         if path == "/cli/pair/token":
             return {"access_token": "urz", "expires_in": 180}
-        if path == "/cli/whoami":
+        if path.split("?")[0] == "/cli/whoami":
             return {"imie": "Ala Testowa", "email": "a***@example.com", "plan": self.plan, "saldo": 100}
         if path == "/register":
             if f.get("email") == "jest@example.com":

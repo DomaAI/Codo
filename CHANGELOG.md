@@ -11,6 +11,8 @@
 - **Nothing is lost on an update or a restart.** Open tabs, their conversations and the text you had not sent yet come back where they were.
 - **The model logo stays after you reopen a conversation.** The line under each answer (time, model, how long it thought) now comes back after a refresh or when you open the conversation from history, and the history list shows which models and agents a conversation used.
 - **Limits of your other accounts.** Next to your DomaAI plan, the limits popover and Settings → Usage show the 5-hour and weekly limits of the Claude and ChatGPT subscriptions you are signed in to on this computer (Claude Code, Codex).
+- **Only your DomaAI plan in the message box.** The pill next to the model picker shows the limits of your DomaAI plan and nothing else: no plan name, and no limits of other accounts. Those stay in the popover and in Settings → Usage.
+- **Automations run in your time zone.** Codo sends your system's time zone to your DomaAI account when you sign in, so a task set for 9:00 runs at 9:00 where you are, not in Warsaw or UTC. The DomaAI web app does the same with your browser's time zone.
 
 ## 0.36.3
 
