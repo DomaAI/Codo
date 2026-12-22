@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.5
+
+- **Questions look the same everywhere.** When Codo asks for your approval, or an agent or the team lead asks you something, the question opens in one clear card like in the DomaAI apps: a quiet label, the question in grey and your answer in full colour. After you answer, the card stays in the conversation with your decision.
+
 ## 0.36.4
 
 - **Codo speaks the language you chose.** Before, Codo on Windows and on systems in a language other than English or Polish could start in Polish. Now Polish is used only on a Polish system, and installs that got Polish by mistake switch back once. Choosing a language in the window now switches the engine too: messages, statuses and the language the model answers in.
