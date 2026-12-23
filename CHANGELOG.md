@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.36.9
+
+- **Codo on Windows works again after an update.** Since 0.36.6, the window could open with "The Codo engine stopped. <no Python frame>" and no models, every time you started it. This happened on installs updated from an older version, which still use the old shortcut: the window shared its unpacked libraries with a process that deleted them on exit. The window now unpacks its own copy, and so does everything Codo leaves running in the background.
+- **The window always restarts into the new version.** An update could replace the program file while the window kept running the old one, which then failed when it loaded something from the new file. Now the window alone handles its update, notices when another Codo replaced the file, and keeps running correctly until it restarts.
+
+If your window is stuck on that error, close it and open Codo again once 0.36.9 is installed. You can also run `CodoSetup-x64.exe` from this release.
+
 ## 0.36.8
 
 This release also brings everything listed under 0.36.7, which was not published on its own.

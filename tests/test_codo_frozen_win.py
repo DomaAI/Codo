@@ -44,6 +44,77 @@ class Frozen(unittest.TestCase):
             self.assertFalse(cli._win_own_console())
 
 
+class OdlaczoneCodo(unittest.TestCase):
+    """23.12.2026: Codo, które przeżywa swojego rodzica, dostaje własny katalog bibliotek (PyInstaller _MEI)."""
+
+    def test_srodowisko_z_wlasnym_katalogiem_tylko_w_pojedynczym_pliku(self):
+        with patch.dict(os.environ):
+            os.environ.pop("PYINSTALLER_RESET_ENVIRONMENT", None)
+            with patch.object(cli, "FROZEN", True):
+                env = cli._env_nowego_codo(CODO_OKNO="1")
+            self.assertEqual((env["PYINSTALLER_RESET_ENVIRONMENT"], env["CODO_OKNO"]), ("1", "1"))
+            with patch.object(cli, "FROZEN", False):
+                self.assertNotIn("PYINSTALLER_RESET_ENVIRONMENT", cli._env_nowego_codo())
+
+    def test_okno_bez_konsoli_nie_dzieli_katalogu_z_konsola(self):
+        with patch.object(cli, "FROZEN", True), patch.object(cli.subprocess, "Popen") as popen:
+            self.assertTrue(cli._win_relaunch_bez_konsoli())
+        self.assertEqual(popen.call_args.kwargs["env"]["PYINSTALLER_RESET_ENVIRONMENT"], "1")
+
+    def test_restart_po_starej_wersji_wstaje_raz_jeszcze(self):
+        argv = ["codo.exe", "ui", "--no-browser", "--port", "5000"]
+        with patch.object(cli, "FROZEN", True), patch.object(sys, "argv", argv), \
+                patch.dict(os.environ, {"CODO_UI_RESTART": "1", "CODO_UI_TOKEN": "t"}), \
+                patch.object(cli.subprocess, "Popen") as popen:
+            os.environ.pop("CODO_UI_CZYSTE", None)
+            self.assertTrue(cli._restart_po_starej_wersji())
+            env = popen.call_args.kwargs["env"]
+            self.assertEqual(popen.call_args.args[0][1:], argv[1:])
+            self.assertEqual((env["CODO_UI_TOKEN"], env["CODO_UI_RESTART"], env["PYINSTALLER_RESET_ENVIRONMENT"]),
+                             ("t", "1", "1"))
+            os.environ["CODO_UI_CZYSTE"] = env["CODO_UI_CZYSTE"]   # drugi start: już z własnym katalogiem
+            self.assertFalse(cli._restart_po_starej_wersji())
+            self.assertEqual(popen.call_count, 1)
+
+
+class PodmianaPliku(unittest.TestCase):
+    """23.12.2026: aktualizacja podmienia .exe działającego Codo."""
+
+    def test_moduly_z_pamieci_po_podmianie(self):
+        import types
+        d = Path(tempfile.mkdtemp())
+        exe = d / "codo.exe"
+        exe.write_bytes(b"stara")
+        inny = d / "inny"
+        inny.write_bytes(b"inny")
+        arch = types.ModuleType("pyimod01_archive")
+        imp = types.ModuleType("pyimod02_importers")
+        imp.pyz_archive = types.SimpleNamespace(_filename=str(exe))
+        with patch.object(cli, "FROZEN", True), \
+                patch.dict(sys.modules, {"pyimod01_archive": arch, "pyimod02_importers": imp}):
+            cli._archiwum_w_pamieci()
+        exe.write_bytes(b"nowa!")
+        self.assertEqual(arch.open(str(exe), "rb").read(), b"stara")
+        with arch.open(str(inny), "rb") as f:
+            self.assertEqual(f.read(), b"inny")
+
+    def test_okno_nie_podmienia_pliku_drugim_watkiem(self):
+        with patch.object(cli, "_auto_update_allowed", return_value=True), \
+                patch.object(cli, "update_hint", return_value="99.0.0") as hint:
+            cli.auto_update_start(w_tle=False)
+        hint.assert_not_called()
+
+    def test_znacznik_zmienia_sie_po_podmianie(self):
+        exe = Path(tempfile.mkdtemp()) / "codo.exe"
+        exe.write_bytes(b"stara")
+        with patch.object(cli, "FROZEN", True), patch.object(cli, "_update_target", return_value=exe):
+            przed = cli._stan_pliku_codo()
+            exe.write_bytes(b"nowa wersja")
+            self.assertNotEqual(przed, cli._stan_pliku_codo())
+            exe.unlink()
+            self.assertIsNone(cli._stan_pliku_codo())
+
+
 class OknoAplikacji(unittest.TestCase):
     def test_okno_z_osobnym_profilem(self):
         cmd = cli._app_window_cmd("C:\\Edge\\msedge.exe", "http://127.0.0.1:5000/?t=x")
