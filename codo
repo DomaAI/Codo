@@ -49,7 +49,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.36.8"
+VERSION = "0.36.9"
 APP_NAME = "Codo"
 PROJECT_NOTES = "Codo.md"        # pamięć projektu; DOMAAI.md czytany dla zgodności
 DEFAULT_API_URL = "https://bymadd.pl"
@@ -2745,6 +2745,17 @@ def _self_cmd(script: str | None = None) -> list:
     return [sys.executable, script or _self_path()]
 
 
+def _env_nowego_codo(**extra: str) -> dict:
+    """Środowisko dla Codo, które przeżyje ten proces (okno bez konsoli, restart po aktualizacji, praca w tle).
+    Pojedynczy plik rozpakowuje biblioteki do katalogu _MEI… i przekazuje go dzieciom w zmiennych _PYI_*, a przy
+    wyjściu kasuje. Odłączone Codo zostawało wtedy bez bibliotek i silnik padał: „The Codo engine stopped.
+    <no Python frame>” (23.12.2026, Windows 0.36.8). Z tą zmienną nowe Codo rozpakowuje własny katalog."""
+    env = {**os.environ, **extra}
+    if FROZEN:
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return env
+
+
 def _python_cmd() -> str:
     """Python do cudzego kodu (snippety, venv, podgląd http.server). W pojedynczym pliku to nie jest Python."""
     if not FROZEN:
@@ -2882,7 +2893,7 @@ def _autostart_install(folder: Path, auto_yes: bool, site_url: str | None,
                 enc = "utf-8"
             cmd.write_bytes(content.encode(enc, errors="replace"))
             if start_now:
-                subprocess.Popen(["cmd", "/c", str(cmd)],
+                subprocess.Popen(["cmd", "/c", str(cmd)], env=_env_nowego_codo(),
                                  creationflags=0x00000008)  # DETACHED_PROCESS
             return "startup"
         except Exception as e:  # noqa: BLE001 — pokaż userowi, co poszło nie tak
@@ -14886,7 +14897,35 @@ def _auto_update_worker(latest: str) -> None:
         pass  # nosec B110 — aktualizacja w tle nigdy nie przerywa pracy; spróbuje jutro
 
 
-def auto_update_start() -> None:
+def _archiwum_w_pamieci() -> None:
+    """Pojedynczy plik doczytuje moduły z własnego .exe przy pierwszym imporcie. Po podmianie pliku działające Codo
+    czytało je z nowej wersji i padało (zlib.error: incorrect header check, 23.12.2026). Trzymamy swój plik w pamięci."""
+    if not FROZEN:
+        return
+    try:
+        import io
+        import pyimod01_archive as archiwum   # moduły rozruchowe PyInstallera
+        import pyimod02_importers as importy
+        nazwa = importy.pyz_archive._filename
+        with open(nazwa, "rb") as f:
+            dane = f.read()
+        archiwum.open = lambda plik, *a, **k: io.BytesIO(dane) if plik == nazwa else open(plik, *a, **k)
+    except Exception:  # noqa: BLE001
+        pass  # nosec B110 — inna wersja PyInstallera: zostaje odczyt z pliku
+
+
+def _stan_pliku_codo() -> tuple | None:
+    """Znacznik pliku .exe, żeby okno zauważyło podmianę zrobioną przez inne Codo (terminal, codo update)."""
+    if not FROZEN:
+        return None
+    try:
+        st = _update_target().stat()
+        return st.st_mtime_ns, st.st_size
+    except OSError:
+        return None
+
+
+def auto_update_start(w_tle: bool = True) -> None:
     """Na starcie: komunikat o aktualizacji z poprzedniego razu i (raz na dobę) aktualizacja w tle."""
     if IS_WIN and FROZEN:   # stary .exe odłożony przy poprzedniej aktualizacji
         for old in _update_target().parent.glob(_update_target().stem + ".old*.exe"):
@@ -14900,7 +14939,7 @@ def auto_update_start() -> None:
         save_settings(st)
         if _ver_tuple(done) <= _ver_tuple(VERSION) or FROZEN:
             print(green(_Lf("✓ Codo zaktualizowało się samo do wersji {0}.", done)))
-    if not _auto_update_allowed():
+    if not w_tle or not _auto_update_allowed():
         return
     newer = update_hint()
     if newer:
@@ -22233,7 +22272,7 @@ def _team_spawn_supervisor(run_dir) -> int:
     cmd = [*_self_cmd(_team_script()), "team", "supervise", "--dir", str(run_dir)]
     if sys.platform == "darwin" and shutil.which("caffeinate") and (run.get("policy") or {}).get("background", True):
         cmd = ["caffeinate", "-i", *cmd]
-    env = {**os.environ, "CODO_NO_CLEAR": "1", "DOMA_PLAIN": "1", "PYTHONUNBUFFERED": "1", "NO_COLOR": "1",
+    env = {**_env_nowego_codo(), "CODO_NO_CLEAR": "1", "DOMA_PLAIN": "1", "PYTHONUNBUFFERED": "1", "NO_COLOR": "1",
            "PYTHONIOENCODING": "utf-8"}   # praca.log czytany jako UTF-8 (na Windows potok/plik miał cp1252)
     for k in ("CODO_ZESPOL_DIR", "CODO_ZESPOL_CZLONEK", "CODO_ZESPOL_ROLA"):
         env.pop(k, None)
@@ -26657,7 +26696,7 @@ def work_background(argv_rest: list) -> int:
     cmd = [*_self_cmd(script), "work", *argv_rest, "--w-tle"]
     if sys.platform == "darwin" and shutil.which("caffeinate"):
         cmd = ["caffeinate", "-i", *cmd]
-    env = {**os.environ, "CODO_NO_CLEAR": "1", "DOMA_PLAIN": "1", "PYTHONUNBUFFERED": "1", "NO_COLOR": "1",
+    env = {**_env_nowego_codo(), "CODO_NO_CLEAR": "1", "DOMA_PLAIN": "1", "PYTHONUNBUFFERED": "1", "NO_COLOR": "1",
            "PYTHONIOENCODING": "utf-8"}   # praca.log czytany jako UTF-8 (na Windows potok/plik miał cp1252)
     kwargs = {"stdin": subprocess.DEVNULL, "env": env, "cwd": str(Path.cwd())}
     if IS_WIN:
@@ -33679,7 +33718,7 @@ def _win_own_console() -> bool:
 def _win_relaunch_bez_konsoli() -> bool:
     """Ten sam Codo z „okno”, odłączony od konsoli (DETACHED_PROCESS): okno terminala znika, okno Codo zostaje."""
     try:
-        subprocess.Popen([*_self_cmd(), "okno"], env=dict(os.environ, CODO_OKNO="1"),  # nosec B603 — ten sam Codo
+        subprocess.Popen([*_self_cmd(), "okno"], env=_env_nowego_codo(CODO_OKNO="1"),  # nosec B603 — ten sam Codo
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          close_fds=True, creationflags=0x00000008 | 0x00000200)   # DETACHED | NEW_PROCESS_GROUP
         return True
@@ -33778,7 +33817,26 @@ def _win_nul_stdin() -> None:
         pass
 
 
+def _restart_po_starej_wersji() -> bool:
+    """Okno wznowione po aktualizacji przez Codo do 0.36.8 dzieli z nim katalog, który tamto zaraz skasuje
+    (zob. _env_nowego_codo). Wstajemy od razu jeszcze raz, z własnym katalogiem, na tym samym porcie."""
+    czyste = os.environ.pop("CODO_UI_CZYSTE", "") == "1"
+    if not FROZEN or czyste or os.environ.get("CODO_UI_RESTART") != "1":
+        return False
+    kw: dict = {"creationflags": 0x00000008 | 0x00000200} if IS_WIN else {"start_new_session": True}
+    try:
+        subprocess.Popen([*_self_cmd(), *sys.argv[1:]], env=_env_nowego_codo(CODO_UI_CZYSTE="1"),  # nosec B603 — ten sam Codo
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         close_fds=True, **kw)
+        return True
+    except OSError:
+        return False
+
+
 def main() -> int:
+    if _restart_po_starej_wersji():
+        return 0
+    _archiwum_w_pamieci()
     _win_nul_stdin()
     _win_long_cwd()
     _apply_lang()
@@ -34134,7 +34192,7 @@ def _host_ensure(wait: float = 10.0) -> bool:
     try:
         out = open(HOST_DIR / "log" / "host.out", "ab")
         kw = {"creationflags": 0x08000000 | 0x00000200} if IS_WIN else {"start_new_session": True}
-        subprocess.Popen([*_self_cmd(), "host", "run"], stdin=subprocess.DEVNULL, stdout=out, stderr=out, **kw)
+        subprocess.Popen([*_self_cmd(), "host", "run"], env=_env_nowego_codo(), stdin=subprocess.DEVNULL, stdout=out, stderr=out, **kw)
     except OSError:
         return False
     end = _time.time() + wait
@@ -37366,7 +37424,7 @@ def codo_ui(args: list, model: str | None) -> int:
         print(red(_Lf('✗ Nie mogę uruchomić silnika Codo: {0}', exc)))
         return 1
     try:
-        auto_update_start()
+        auto_update_start(w_tle=False)   # okno aktualizuje updater() niżej; drugi wątek podmieniał plik bez restartu
     except Exception:
         pass  # nosec B110
     print(bold("Codo") + dim(_L(" w przeglądarce · ")) + str(Path.cwd()))
@@ -37415,6 +37473,7 @@ def codo_ui(args: list, model: str | None) -> int:
             first = 20.0
         _UI_UPD["wake"].wait(min(every, first))
         ready, quiet, last = "", _time.time(), 0.0
+        na_starcie = _stan_pliku_codo()
 
         def tell(kind: str, **extra) -> None:
             ev = json.dumps({"type": kind, **extra})
@@ -37423,6 +37482,9 @@ def codo_ui(args: list, model: str | None) -> int:
 
         while not bridge.closing:
             want = _UI_UPD["want"]
+            teraz = _stan_pliku_codo()
+            if not ready and na_starcie and teraz and teraz != na_starcie:   # podmieniło je inne Codo: tylko restart
+                ready = _UI_UPD["ready"] = _UI_UPD["newer"] or str(load_settings().get("latest_version") or VERSION)
             if not ready and (want or _time.time() - last >= every):
                 last = _time.time()
                 try:
@@ -37478,7 +37540,7 @@ def codo_ui(args: list, model: str | None) -> int:
         bridge.stop()
         server.server_close()
     if state["restart"]:
-        env = dict(os.environ, CODO_UI_TOKEN=token, CODO_UI_RESTART="1")
+        env = _env_nowego_codo(CODO_UI_TOKEN=token, CODO_UI_RESTART="1", CODO_UI_CZYSTE="1")
         cmd = [*_self_cmd(str(Path(__file__).resolve()))] + (["--model", model] if model else []) + [
             "ui", "--no-browser", "--port", str(port_ref[0])]
         kw: dict = {}
