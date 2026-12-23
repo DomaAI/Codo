@@ -36,7 +36,7 @@ jobs:
         run: bash -n install.sh && /bin/bash -n install.sh
   # GitHub is short of macOS arm64 machines: a job that gets none within 15 minutes is cancelled and main turns red.
   # So the macOS jobs skip the "Packages: ..." commit of publish.yml (codo itself is unchanged there), the installer
-  # runs on Intel, and rerun-no-runner.yml starts again the jobs that never got a machine.
+  # runs on Intel, tests and Nix share one arm64 machine, and rerun-no-runner.yml starts again the jobs that never got a machine.
   test-macos:
     name: test (macos-latest, 3.13)   # required check of main, keep the name
     if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Packages: ')) }}"
@@ -59,6 +59,15 @@ jobs:
           python -m unittest discover -s tests -v
       - name: Installer syntax
         run: bash -n install.sh && /bin/bash -n install.sh
+      # The flake on macOS, on the same machine: a second arm64 job often gets none.
+      - uses: cachix/install-nix-action@v32
+      - run: nix flake check --print-build-logs
+      - run: nix build --print-build-logs
+      - name: The packaged codo runs and does not update itself
+        run: |
+          CODO_LANG=en ./result/bin/codo version
+          grep -q 'CODO_NO_AUTO_UPDATE' result/bin/codo
+          CODO_LANG=en nix run . -- version
   manpage:
     runs-on: ubuntu-latest
     steps:
@@ -247,20 +256,6 @@ jobs:
   nix:
     name: nix (ubuntu-latest)   # required check of main, keep the name
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v32
-      - run: nix flake check --print-build-logs
-      - run: nix build --print-build-logs
-      - name: The packaged codo runs and does not update itself
-        run: |
-          CODO_LANG=en ./result/bin/codo version
-          grep -q 'CODO_NO_AUTO_UPDATE' result/bin/codo
-          CODO_LANG=en nix run . -- version
-  nix-macos:
-    name: nix (macos-latest)
-    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Packages: ')) }}"
-    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v32
