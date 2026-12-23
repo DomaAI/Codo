@@ -99,7 +99,37 @@ class WarsztatTests(unittest.TestCase):
         u = cli._context_usage(msgs, False)
         self.assertEqual(u["instrukcje"], 1000)
         self.assertEqual(u["rozmowa"], 2000)
-        self.assertGreaterEqual(u["uzyte"], 3000)
+        # kółko liczy samą rozmowę; instrukcje i narzędzia to stały narzut obok
+        self.assertEqual(u["uzyte"], 2000)
+        self.assertEqual(u["staly_narzut"], 1000 + u["narzedzia"])
+        self.assertEqual(u["limit"], (cli._CTX_BUDGET - 4000) // 4)
+
+    def test_kolko_kontekstu_po_dwoch_krotkich_wiadomosciach_prawie_puste(self):
+        # 23.12.2026: po dwóch krótkich wiadomościach kółko pokazywało ~25 % (prompt + schematy narzędzi)
+        msgs = [{"role": "system", "content": "x" * 40_000},
+                {"role": "user", "content": "cześć, co tu mamy?"},
+                {"role": "assistant", "content": "Projekt w Pythonie z testami."},
+                {"role": "user", "content": "dodaj README"}]
+        u = cli._context_usage(msgs, False)
+        self.assertLess(u["uzyte"] / u["limit"], 0.01)
+        self.assertGreaterEqual(u["staly_narzut"], 10_000)
+        self.assertEqual(u["uzyte"], max(1, (u["rozmowa"] + u["wyniki"] + u["pliki"])))
+
+    def test_kolko_kontekstu_pelne_gdy_porzadkowanie_przycina(self):
+        # 100 % kółka = moment, w którym compact_history zaczyna przycinać historię
+        msgs = [{"role": "system", "content": "x" * 30_000},
+                {"role": "user", "content": "y" * (cli._CTX_BUDGET - 30_000)}]
+        u = cli._context_usage(msgs, True)
+        self.assertEqual(u["narzedzia"], 0)
+        self.assertEqual(u["uzyte"], u["limit"])
+        self.assertFalse(cli.compact_history([dict(m) for m in msgs]))
+        msgs[1]["content"] += "z" * 400
+        self.assertGreater(cli._context_usage(msgs, True)["uzyte"], u["limit"])
+
+    def test_kolko_kontekstu_pusta_rozmowa_i_ogromne_instrukcje(self):
+        u = cli._context_usage([{"role": "system", "content": "x" * (cli._CTX_BUDGET * 2)}], True)
+        self.assertEqual(u["uzyte"], 1)
+        self.assertEqual(u["limit"], cli._CTX_BUDGET // 8 // 4)
 
     def test_telefon_wiadomosc_trafia_do_kolejki_okna(self):
         cli._remote_message({"rodzaj": "message", "tresc": {"tekst": "dodaj testy do koszyka"}})
