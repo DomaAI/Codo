@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.8
+
+This release also brings everything listed under 0.36.7, which was not published on its own.
+
+- **The context ring shows your conversation, not Codo's own instructions.** After two short messages the ring was already about a quarter full, because it counted Codo's fixed instructions and the tool descriptions sent with every step. Now it counts only the conversation, tool results and attached files, against the room actually left for them, the same way the ring in the DomaAI apps works. It reaches 100% right when Codo starts shortening old results by itself. The fixed instructions and tools are shown on a separate quiet line in the context card (Codo for Mac), and the engine reports them as `staly_narzut` in the `context` event.
+
 ## 0.36.7
 
 - **Codo opens like an app on Windows.** The Start menu and desktop shortcut start the Codo window and nothing else: no console window next to it. Windows Terminal ignored "Run minimized", so a black terminal stayed open. Installs from before this version close that terminal right after start; the new installer avoids it entirely.
