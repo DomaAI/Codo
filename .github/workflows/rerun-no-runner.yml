@@ -1,0 +1,35 @@
+name: Rerun jobs without a runner
+# "The job was not acquired by Runner": GitHub had no machine, no step ran. Only such runs are started again,
+# up to 3 times. A real failure or a run cancelled by hand stays as it is. No code is checked out here.
+on:
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
+permissions:
+  actions: write
+  checks: read
+jobs:
+  rerun:
+    if: >-
+      contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion) &&
+      github.event.workflow_run.run_attempt < 4 &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          jobs="$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id')"
+          [ -n "$jobs" ] || { echo "No failed jobs"; exit 0; }
+          for id in $jobs; do
+            notes="$(gh api "repos/$GH_REPO/check-runs/$id/annotations" --jq '.[].message')"
+            case "$notes" in
+              *"not acquired by Runner"*) echo "Job $id got no machine" ;;
+              *) echo "Job $id failed for another reason, nothing to rerun"; exit 0 ;;
+            esac
+          done
+          gh run rerun "$RUN" --failed

@@ -15,13 +15,37 @@ jobs:
           - { os: ubuntu-latest, python: "3.13" }
           - { os: ubuntu-latest, python: "3.14" }
           - { os: ubuntu-latest, python: "3.15" }   # the Docker image runs on 3.15
-          - { os: macos-latest, python: "3.13" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
+      - name: Compile
+        run: python -m py_compile codo
+      - name: Tests (no network, no model providers)
+        timeout-minutes: 20
+        env:
+          CODO_FILE: ${{ github.workspace }}/codo
+          CODO_LANG: pl   # tests check the Polish source strings
+        run: |
+          export HOME="$RUNNER_TEMP/home" DOMA_CONFIG_DIR="$RUNNER_TEMP/home/.config/doma"
+          mkdir -p "$DOMA_CONFIG_DIR"
+          python -m unittest discover -s tests -v
+      - name: Installer syntax
+        run: bash -n install.sh && /bin/bash -n install.sh
+  # GitHub is short of macOS arm64 machines: a job that gets none within 15 minutes is cancelled and main turns red.
+  # So the macOS jobs skip the "Packages: ..." commit of publish.yml (codo itself is unchanged there), the installer
+  # runs on Intel, and rerun-no-runner.yml starts again the jobs that never got a machine.
+  test-macos:
+    name: test (macos-latest, 3.13)   # required check of main, keep the name
+    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Packages: ')) }}"
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
       - name: Compile
         run: python -m py_compile codo
       - name: Tests (no network, no model providers)
@@ -100,7 +124,8 @@ jobs:
             grep -q "TLS certificates" /tmp/doctor.txt
             grep -q "Connection to" /tmp/doctor.txt'
   install-macos:
-    runs-on: macos-latest
+    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Packages: ')) }}"
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
       - name: Install with the system bash 3.2
@@ -220,11 +245,22 @@ jobs:
             CODO_LANG=en codo version'
   # flake.nix: `nix run github:DomaAI/Codo` packages the script with Python 3 from nixpkgs.
   nix:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    name: nix (ubuntu-latest)   # required check of main, keep the name
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - run: nix flake check --print-build-logs
+      - run: nix build --print-build-logs
+      - name: The packaged codo runs and does not update itself
+        run: |
+          CODO_LANG=en ./result/bin/codo version
+          grep -q 'CODO_NO_AUTO_UPDATE' result/bin/codo
+          CODO_LANG=en nix run . -- version
+  nix-macos:
+    name: nix (macos-latest)
+    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Packages: ')) }}"
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v32
