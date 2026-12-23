@@ -49,7 +49,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.36.7"
+VERSION = "0.36.8"
 APP_NAME = "Codo"
 PROJECT_NOTES = "Codo.md"        # pamięć projektu; DOMAAI.md czytany dla zgodności
 DEFAULT_API_URL = "https://bymadd.pl"
@@ -11895,7 +11895,8 @@ def _shrink_call_args(m: dict) -> None:
 
 
 def _context_usage(messages: list, chat: bool = False) -> dict:
-    """Ile miejsca w kontekście zajmuje co: instrukcje, narzędzia, rozmowa, wyniki narzędzi (znaki ~ tokeny)."""
+    """Ile miejsca w kontekście zajmuje co (znaki ~ tokeny): rozmowa, wyniki narzędzi i pliki względem miejsca
+    na rozmowę; stałe instrukcje i narzędzia osobno w staly_narzut."""
     instrukcje = rozmowa = wyniki = pliki = 0
     for m in messages:
         n = len(str(m.get("content") or "")) + sum(len(json.dumps(tc, ensure_ascii=False)) for tc in (m.get("tool_calls") or []))
@@ -11912,10 +11913,16 @@ def _context_usage(messages: list, chat: bool = False) -> dict:
         else:
             rozmowa += n
     narzedzia = 0 if chat else len(json.dumps(enabled_tools(), ensure_ascii=False))
-    uzyte = instrukcje + rozmowa + wyniki + pliki
+    # 23.12.2026 (user: „1/4 kontekstu po 2 krótkich wiadomościach”): jak serwer DomaAI
+    # (chat/kontekst_okno.py) kółko liczy tylko rozmowę, wyniki i pliki. Stałe instrukcje i schematy
+    # narzędzi to osobny „staly_narzut”. Limit = miejsce na rozmowę: compact_history liczy do _CTX_BUDGET
+    # wszystkie wiadomości razem z systemowymi, więc ich znaki odejmujemy (schematy narzędzi idą obok).
+    rozmowy = rozmowa + wyniki + pliki
+    miejsce = max(_CTX_BUDGET - instrukcje, _CTX_BUDGET // 8)
     return {"instrukcje": instrukcje // 4, "narzedzia": narzedzia // 4, "rozmowa": rozmowa // 4,
-            "wyniki": wyniki // 4, "pliki": pliki // 4, "uzyte": (uzyte + narzedzia) // 4,
-            "limit": (_CTX_BUDGET + narzedzia) // 4, "wiadomosci": len(messages), "max_wiadomosci": _CTX_MAX_MSGS}
+            "wyniki": wyniki // 4, "pliki": pliki // 4, "uzyte": max(1, rozmowy // 4),
+            "staly_narzut": (instrukcje + narzedzia) // 4,
+            "limit": miejsce // 4, "wiadomosci": len(messages), "max_wiadomosci": _CTX_MAX_MSGS}
 
 
 def compact_history(messages: list) -> bool:

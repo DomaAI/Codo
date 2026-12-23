@@ -159,8 +159,11 @@ jobs:
           if (-not (Test-Path $lnk)) { throw "Start menu shortcut missing" }
           $lnk2 = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Codo Terminal.lnk'
           if (-not (Test-Path $lnk2)) { throw "Codo Terminal shortcut missing" }
-          $args1 = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).Arguments
-          if ($args1 -ne 'okno') { throw "Codo shortcut should start the app window, got '$args1'" }
+          # Since 0.36.7 the shortcut starts codo-app.exe, which runs "codo.exe okno" without a console window.
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\Codo\codo-app.exe'
+          if (-not (Test-Path $app)) { throw "codo-app.exe not installed" }
+          $sc = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+          if ((Split-Path $sc.TargetPath -Leaf) -ne 'codo-app.exe') { throw "Codo shortcut should start codo-app.exe (the app window), got '$($sc.TargetPath) $($sc.Arguments)'" }
           # The browser window: codo ui must start its server (it used to crash in the single file).
           $work = Join-Path $env:RUNNER_TEMP 'codo-ui'; New-Item -ItemType Directory -Force $work | Out-Null
           New-Item -ItemType File -Force out\empty.txt | Out-Null   # no console on stdin: no folder trust question
