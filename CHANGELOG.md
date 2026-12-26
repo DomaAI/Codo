@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.37.0
+
+- **Signing out always works.** Sign out used to wait for the agent to finish its turn and for the server to answer, so it could look as if nothing happened. Now this computer forgets the account right away, also while the agent is working or without internet, and the server is told afterwards. If it could not be reached, Codo says so.
+- **All DomaAI skills in the window.** The Skills page has the whole catalogue: sets and single skills with search, categories, Top and ratings. The switches are the same as in the DomaAI apps, so what you turn on here also works in the chat, in Lopus and on your phone. Skills installed from GitHub or saved by your agent are on the "On this computer" tab.
+- **Subscription and Usage.** See your plan, how much of each limit is left, when it renews, and what the other plans give. Purchases and plan changes open on domaai.pl.
+- **Tidier Settings.** Three groups (Account, Agent, Application), aligned buttons, updates and engine on one page, and real flags in the language picker.
+- **A better Office.** All formats in a grid, file search, thumbnails that load reliably, and a menu on every file card.
+- **Fixed:** the engine did not learn the language chosen in the window, and pages with many thumbnails could lose some of them.
+
 ## 0.36.9
 
 - **Codo on Windows works again after an update.** Since 0.36.6, the window could open with "The Codo engine stopped. <no Python frame>" and no models, every time you started it. This happened on installs updated from an older version, which still use the old shortcut: the window shared its unpacked libraries with a process that deleted them on exit. The window now unpacks its own copy, and so does everything Codo leaves running in the background.
