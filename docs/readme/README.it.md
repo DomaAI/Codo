@@ -40,12 +40,21 @@
 </p>
 <p align="center"><sub>Claude Code arriva al limite a metà del lavoro. Codex riprende lo stesso passaggio con tutta la cronologia, i file e il piano.</sub></p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/screens/app-task-dark.webp">
+    <img src="../../assets/screens/app-task.webp" width="900" alt="Codo">
+  </picture>
+</p>
+<p align="center"><sub>Chiedi una modifica, segui ogni passaggio, annulla ciò che non va.</sub></p>
+
 ## Perché Codo
 
 - **Bot che lavorano da soli.** Descrivi il compito con parole tue oppure scegli uno degli otto bot pronti. Il bot parte a un orario o a un evento (nuovo file, webhook, e-mail, pull request), scrive file, esegue comandi, crea una pagina web e ti aggiorna su Telegram, Discord, Slack o via e-mail. Con un limite giornaliero per il lavoro in background e ore di silenzio.
 - **Mai più bloccati da un limite.** Claude Code è esaurito? Il passaggio va a Codex, Gemini, alla tua chiave API o a un modello locale, con tutta la conversazione.
 - **Nessun nuovo abbonamento.** Codo usa gli strumenti ufficiali da riga di comando con gli abbonamenti che hai già e non fa passare il tuo account attraverso un proxy.
 - **Squadre di agenti.** Confronta le risposte affiancate, un capo divide il lavoro (ognuno nella propria copia git), revisione incrociata, votazione.
+- **Competenze, ufficio e limiti in vista.** Quasi 3000 competenze pronte, presentazioni, fogli e poster da una descrizione, e quanto resta del limite.
 - **Agenti sempre attivi.** `codo host` li tiene in esecuzione su un server e rispondono su Telegram, Discord, Slack, WhatsApp, Signal ed e-mail.
 - **MCP, skill, memoria di progetto (Codo.md) e `/undo` per ogni modifica.**
 - **Anche completamente in locale:** Ollama, LM Studio, vLLM o qualsiasi endpoint `/v1`. Sviluppato in Europa.
