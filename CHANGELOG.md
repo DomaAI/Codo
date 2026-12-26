@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.37.2
+
+- **One background in the dark theme.** The strip under the message box was darker than the conversation above it, and Office, Bots, Groups, Workflows and Hand over work had a different shade than the side bar. Now the whole window has one colour.
+
 ## 0.37.1
 
 - **The side bar has the tabs of the DomaAI web chat.** Studio, Meeting, Calendar, Images, Video, Files, Projects, Connectors and Skills sit next to Codo's own places. Skills and Connectors open as full pages in Codo; the others open the same view as on domaai.pl (inside Codo on macOS, in their own window on Windows and Linux). With the conversations panel open, Images, Video, Files and Projects are in that panel under the search, so nothing is listed twice.
