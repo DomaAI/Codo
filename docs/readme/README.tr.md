@@ -40,12 +40,21 @@
 </p>
 <p align="center"><sub>Claude Code görevin ortasında sınırına ulaşır. Codex aynı adımı tüm geçmiş, dosyalar ve planla birlikte devralır.</sub></p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/screens/app-task-dark.webp">
+    <img src="../../assets/screens/app-task.webp" width="900" alt="Codo">
+  </picture>
+</p>
+<p align="center"><sub>Bir değişiklik iste, her adımı gör, beğenmediğini geri al.</sub></p>
+
 ## Neden Codo
 
 - **Kendi başına çalışan botlar.** Görevi kendi sözlerinizle anlatın ya da hazır sekiz bottan birini seçin. Bot bir zamanlamaya göre veya bir olayda (yeni dosya, webhook, e-posta, pull request) çalışır, dosya yazar, komut çalıştırır, bir web sayfası oluşturur ve size Telegram, Discord, Slack ya da e-posta ile rapor verir. Arka plan işleri için günlük sınır ve sessiz saatlerle.
 - **Artık sınıra takılmak yok.** Claude Code bitti mi? Adım, tüm konuşmayla birlikte Codex'e, Gemini'ye, kendi API anahtarınıza veya yerel bir modele geçer.
 - **Yeni abonelik yok.** Codo resmi komut satırı araçlarını mevcut aboneliklerinizle kullanır ve hesabınızı bir proxy üzerinden geçirmez.
 - **Ajan ekipleri.** Yanıtları yan yana karşılaştırın; bir lider işi böler (her biri kendi git kopyasında), çapraz inceleme, oylama.
+- **Beceriler, ofis ve görünür limitler.** 3000’e yakın hazır beceri, tek bir açıklamadan sunum, tablo ve afiş, ayrıca limitinden ne kadar kaldığı.
 - **Her zaman açık ajanlar.** `codo host` onları bir sunucuda çalışır tutar; Telegram, Discord, Slack, WhatsApp, Signal ve e-posta üzerinden yanıt verirler.
 - **MCP, beceriler, proje belleği (Codo.md) ve her değişiklik için `/undo`.**
 - **Tamamen yerel de çalışır:** Ollama, LM Studio, vLLM veya herhangi bir `/v1` uç noktası. Avrupa'da geliştirildi.

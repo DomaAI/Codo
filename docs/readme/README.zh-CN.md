@@ -40,12 +40,21 @@
 </p>
 <p align="center"><sub>Claude Code 在任务中途达到套餐上限，Codex 带着完整的历史、文件和计划接手同一轮。</sub></p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/screens/app-task-dark.webp">
+    <img src="../../assets/screens/app-task.webp" width="900" alt="Codo">
+  </picture>
+</p>
+<p align="center"><sub>提出修改，查看每一步和每处改动，不满意就撤销。</sub></p>
+
 ## 为什么选择 Codo
 
 - **自己干活的机器人。** 用自己的话描述任务，或从八个现成的机器人中选择。机器人按计划或在事件发生时运行（新文件、Webhook、邮件、拉取请求），可以写文件、运行命令、搭建网页，并通过 Telegram、Discord、Slack 或邮件向你汇报。支持每日后台工作上限和免打扰时段。
 - **不再被额度卡住。** Claude Code 用完了？任务自动转到 Codex、Gemini、你的 API 密钥或本地模型，对话完整保留。
 - **无需新订阅。** Codo 通过官方命令行工具使用你现有的套餐，不代理你的账号。
 - **智能体团队。** 并排比较答案、由负责人拆分任务（每人一个独立的 git 副本）、交叉评审、投票。
+- **技能、办公和一目了然的限额。** 近 3000 个现成技能，一句描述即可生成演示文稿、表格和海报，还能看到限额还剩多少。
 - **常驻智能体。** `codo host` 在服务器上持续运行，并在 Telegram、Discord、Slack、WhatsApp、Signal 和邮件中回复你。
 - **MCP、技能、项目记忆（Codo.md）、`/undo` 撤销每次修改。**
 - **完全本地也可以：** Ollama、LM Studio、vLLM 或任意 `/v1` 接口。

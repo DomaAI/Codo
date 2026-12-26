@@ -6,10 +6,9 @@
 </p>
 
 <p align="center">
-  <b>Build AI agents and bots that do the work for you, on Claude Code, Codex, Gemini CLI, any API or a local model.</b><br>
-  They run on a schedule or on an event, write files, run commands, build pages and report back to you.<br>
-  When one plan hits its limit, the same conversation keeps going on the next one.<br>
-  Free and open source. If Codo saves your day, a ⭐ helps other developers find it.
+  <b>One app for the coding agents you already pay for: Claude Code, Codex, Gemini CLI, any API or a local model.</b><br>
+  Give them a task and they write the code, make the document or watch your inbox, alone or as a team.<br>
+  When one plan hits its limit, the same conversation carries on with the next one.
 </p>
 
 <p align="center">
@@ -21,7 +20,7 @@
 <p align="center">
   <a href="https://domaai.pl/en/codo"><b>Website</b></a>
   &nbsp;&nbsp;|&nbsp;&nbsp;
-  <a href="#bots-and-agents-that-work-on-their-own">Bots</a>
+  <a href="#what-you-can-do-with-it">What it does</a>
   &nbsp;&nbsp;|&nbsp;&nbsp;
   <a href="#see-it-work">See it work</a>
   &nbsp;&nbsp;|&nbsp;&nbsp;
@@ -64,15 +63,33 @@
   <a href="docs/readme/README.pl.md">Polski</a>
 </p>
 
-**Codo is an open source terminal agent and desktop app for building AI agents and bots that work on their own, on the coding agents you already pay for.**
-Claude Code on your Claude plan, Codex on your ChatGPT plan, Gemini CLI, Cursor CLI, GitHub Copilot CLI and 20 more,
-plus any API key or a local model. They share one conversation: when one plan runs out, the next brain finishes the
-same turn. They can also work together: compare answers, split the work in separate git copies, review each other and vote.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screens/app-task-dark.webp">
+    <img src="assets/screens/app-task.webp" width="900" alt="Codo at work: the task Add free shipping over $50, the changed file with its diff, 48 passing tests and Claude Code as the model">
+  </picture>
+  <br><sub>Ask for a change, see every step and every edit, take back what you don't like.</sub>
+</p>
+
+**Codo is a free, open source app and terminal agent.** It runs Claude Code on your Claude plan, Codex on your ChatGPT
+plan, Gemini CLI, Cursor CLI, GitHub Copilot CLI and 20 more, plus any API key or a local model. They all share one
+conversation, so switching between them never means starting over.
+
+## What you can do with it
+
+| | |
+| --- | --- |
+| **Keep going past a limit** | Claude Code ran out? Codex, Gemini, your API key or a local model finishes the same turn with the whole history, files and plan |
+| **Put a team on it** | Agents compare answers, split the work in separate git copies, review each other and vote |
+| **Hand off the routine** | Bots work on a schedule or on an event and write to you on Telegram, Discord, Slack, WhatsApp, Signal or e-mail |
+| **Make documents** | Presentations, spreadsheets, posters, flyers and CVs from one description, exported to PowerPoint and PDF |
+| **Add skills** | Almost 3,000 ready skills from the DomaAI catalogue, or your own from GitHub. Set descriptions in the catalogue are in Polish for now |
+| **Stay in control** | Codo asks before it changes things, shows every diff and can undo every edit |
 
 ## Bots and agents that work on their own
 
 <p align="center">
-  <img src="assets/screens/win-hive.webp" width="900" alt="The Bots page in the Codo window: describe a job in your own words or take a ready bot">
+  <img src="assets/screens/app-bots.webp" width="900" alt="The Bots page in the Codo window: describe a job in your own words or take a ready bot">
   <br><sub>Describe the job in your own words or start from a ready bot. It gets a name, a face, a brain and a folder, and goes to work.</sub>
 </p>
 
@@ -119,11 +136,6 @@ codo host status   # who is running, what it did, how much of the daily limit is
 <p align="center">
   <img src="assets/demo/many-brains.webp" width="900" alt="Recording: a task runs on Claude Code, Claude Code reaches its plan limit and Codex finishes the same turn">
   <br><sub>Claude Code hits its plan limit in the middle of a task. Codex picks up the same turn, with the whole history, files and plan.</sub>
-</p>
-
-<p align="center">
-  <a href="https://github.com/DomaAI/Codo/stargazers"><img src="https://img.shields.io/github/stars/DomaAI/Codo?style=social" alt="GitHub stars"></a>
-  <br><sub>If Codo saves you a plan limit or two, a ⭐ helps other developers find it.</sub>
 </p>
 
 <a name="agents-that-work-together"></a>
@@ -242,7 +254,7 @@ Use `codo agents --json` in scripts for an array with each agent's `id`, `label`
 and `ready` fields. `version` is `null` when unavailable. `ready` reflects whether Codo detected the agent
 and has no active usage limit recorded for it. Missing agents include an `install` hint.
 
-**APIs and local models:** OpenAI, Anthropic, xAI, Google, Mistral, DeepSeek, Groq, OpenRouter, MaddLabs,
+**APIs and local models:** OpenAI, Anthropic, xAI, Google, Mistral, DeepSeek, Groq, OpenRouter,
 Ollama, LM Studio, vLLM, llama.cpp server and any OpenAI compatible `/v1` endpoint.
 
 **Where agents answer you:** the terminal, the app window, the DomaAI phone app, Telegram, Discord, Slack,
@@ -253,9 +265,8 @@ sign in, settings and `CLAUDE.md` or `AGENTS.md`, and adds `Codo.md` for memory 
 
 ## Use the plans you already pay for
 
-No new subscription. Codo drives **Claude Code on your Claude plan**, **Codex on your ChatGPT plan**,
-Gemini CLI, any API key or a local model, all from one conversation. When one plan hits its limit,
-the same turn moves on to the next brain with the whole history, files and plan.
+No new subscription and no proxy: each agent runs through its own official tool, signed in the way you signed it in.
+When its plan runs out, Codo moves the turn to the next brain and lets the limited one rest for an hour.
 
 <p align="center">
   <picture>
@@ -266,10 +277,6 @@ the same turn moves on to the next brain with the whole history, files and plan.
 
 ## Why Codo
 
-- **Bots that work while you sleep.** Describe a job, pick a brain, and the bot runs on a schedule or on
-  an event, does the work with real tools and writes to you on Telegram, Discord, Slack or e-mail.
-- **Never stuck on a plan limit.** Claude Code ran out? The turn moves to Codex, Gemini, your API key
-  or a local model, with the whole conversation, and the limited agent rests for an hour.
 - **Bring your own everything.** OpenAI, Anthropic, xAI, Google, Mistral, DeepSeek, Groq, OpenRouter,
   Ollama, LM Studio or any `/v1` URL. Several accounts at once, pick a model per turn with `/model`.
 - **Agents with a face.** Luna splits the work, Josh researches, Max builds, Mia reviews. Each one keeps
@@ -284,7 +291,11 @@ the same turn moves on to the next brain with the whole history, files and plan.
   answers on Telegram, Discord, Slack, WhatsApp, Signal and e-mail. Agents write to each other and
   hand tasks over, on your computer and on the server together.
 - **MCP both ways.** `codo mcp` exposes Codo tools (browser, team, mail) to Claude Code and Codex.
-- **Skills that the agent writes itself**, plus skills from GitHub (`codo skills`).
+- **Skills.** The whole DomaAI catalogue with search, categories and ratings, skills from GitHub, and skills the
+  agent writes for itself (`codo skills`). What you turn on also works in the DomaAI chat and on your phone.
+- **Limits you can see.** How much is left of the session, the week and the month, and when each one resets.
+- **Connectors.** Connect mail, calendar and other services once, and every agent can use them. Sending or
+  changing something always asks you first.
 - **Files in the conversation.** Attach files, folders or a screenshot, type `@` for any project file,
   and every path in an answer opens a preview: code, Markdown, HTML, images, PDF, video.
 - **Review every change.** The Changes panel shows what the agent did, side by side or unified. Accept or
@@ -301,77 +312,73 @@ the same turn moves on to the next brain with the whole history, files and plan.
 
 ## Screenshots
 
-**Windows and Linux** (`codo ui`, the app in its own window)
+Version 0.37 with sample data. The window is the same on Windows and Linux (`codo ui`), and the native Mac app has the same layout.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screens/app-home-dark.webp">
+    <img src="assets/screens/app-home.webp" width="900" alt="Codo start screen: side bar, agents Luna, Max, Josh and Mia, the message box and recent conversations">
+  </picture>
+  <br><sub>Your agents, projects and recent conversations in one place, light or dark, in 18 languages.</sub>
+</p>
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/screens/win-signin.webp" alt="Sign in to Codo with your email, Google or Apple"></td>
-    <td width="50%"><img src="assets/screens/win-creator.webp" alt="Agent creator: shape, liquid colours and eyes of a live agent face"></td>
+    <td width="50%"><img src="assets/screens/app-office.webp" alt="Office: presentation, document, spreadsheet, poster, flyer, brochure, CV and more"></td>
+    <td width="50%"><img src="assets/screens/app-usage.webp" alt="Usage: 59 percent of the monthly limit left, with session and weekly limits"></td>
   </tr>
   <tr>
-    <td align="center">Sign in once, the same account as the Mac app</td>
-    <td align="center">Create your agent, its face changes live</td>
+    <td align="center"><b>Office.</b> Describe it, get a deck, a sheet or a poster</td>
+    <td align="center"><b>Usage.</b> What is left of your plan and when it resets</td>
   </tr>
   <tr>
-    <td><img src="assets/screens/win-files.webp" alt="Attached files as cards, file links in the answer and the @ file list"></td>
-    <td><img src="assets/screens/win-changes.webp" alt="Changes panel: changed files and a side by side diff with accept and reject"></td>
+    <td width="50%"><img src="assets/screens/app-models.webp" alt="Model picker: DomaAI, Claude Code, Codex and Gemini CLI, with a backup brain"></td>
+    <td width="50%"><img src="assets/screens/app-workflows.webp" alt="Workflows: plan, build and review as separate agents"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Models.</b> One agent, a team or a side by side comparison</td>
+    <td align="center"><b>Workflows.</b> One plans, the next builds, the last one checks</td>
+  </tr>
+</table>
+
+<details>
+<summary><b>More: files, changes, reviews, pull requests and the agent creator</b> (recorded in earlier versions)</summary>
+<br>
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/screens/win-files.webp" alt="Attached files as cards, file links in the answer and the @ file list"></td>
+    <td width="50%"><img src="assets/screens/win-changes.webp" alt="Changes panel: changed files and a side by side diff with accept and reject"></td>
   </tr>
   <tr>
     <td align="center">Files in the conversation: cards, links, <code>@</code></td>
-    <td align="center">The Changes panel: accept or reject every hunk</td>
+    <td align="center">Accept or reject every hunk</td>
   </tr>
   <tr>
-    <td><img src="assets/screens/win-review.webp" alt="Review card with important and minor findings and Fix this buttons"></td>
-    <td><img src="assets/screens/win-pr-checks.webp" alt="Pull request panel with failing checks, Fix now and merge when every check passes"></td>
+    <td width="50%"><img src="assets/screens/win-review.webp" alt="Review card with important and minor findings and Fix this buttons"></td>
+    <td width="50%"><img src="assets/screens/win-pr-checks.webp" alt="Pull request panel with failing checks, Fix now and merge when every check passes"></td>
   </tr>
   <tr>
     <td align="center">A review you can apply with one click</td>
     <td align="center">Pull request checks, fixed and merged for you</td>
   </tr>
   <tr>
-    <td width="50%"><img src="assets/screens/win-code.webp" alt="Codo on Windows and Linux: start screen with persistent agents"></td>
-    <td width="50%"><img src="assets/screens/win-models.webp" alt="Model picker: Claude Code, Codex and Grok on this computer, backup brain"></td>
-  </tr>
-  <tr>
-    <td align="center">Your agents and one place to start</td>
-    <td align="center">Pick a brain, set a backup brain for plan limits</td>
-  </tr>
-  <tr>
-    <td><img src="assets/screens/win-group.webp" alt="New group: ready teams, your agents and six ways of working"></td>
-    <td><img src="assets/screens/win-hive.webp" alt="Bots: describe a job in your own words or take a ready one"></td>
+    <td width="50%"><img src="assets/screens/win-group.webp" alt="New group: ready teams, your agents and six ways of working"></td>
+    <td width="50%"><img src="assets/screens/win-creator.webp" alt="Agent creator: shape, liquid colours and eyes of a live agent face"></td>
   </tr>
   <tr>
     <td align="center">Groups: a ready team or your own pick</td>
-    <td align="center">Bots that work on their own and write to you</td>
+    <td align="center">Create your agent, its face changes live</td>
   </tr>
 </table>
 
-**macOS** (native app)
+</details>
 
 <p align="center">
   <img src="assets/screens/mac-island.png" width="360" alt="The Codo island at the notch: an approval with Allow, Always and Don't allow, a conversation at work with its timer and stop button, a finished report and the Ask Codo field">
   <br><sub><b>The Codo island at the notch.</b> Point at the notch to see what your agents are doing, approve with one click,
   read finished answers and ask a quick question without opening the window. <code>⌃⌥C</code> opens it from any app.</sub>
 </p>
-
-<table>
-  <tr>
-    <td width="50%"><img src="assets/screens/mac-workflows.webp" alt="Workflows: plan, build, review, every step an agent"></td>
-    <td width="50%"><img src="assets/screens/mac-delegate.webp" alt="Hand over work to an agent or a swarm"></td>
-  </tr>
-  <tr>
-    <td align="center">Workflows: every step is an agent</td>
-    <td align="center">Hand over work, the result comes back</td>
-  </tr>
-  <tr>
-    <td><img src="assets/screens/mac-models.webp" alt="Model picker on Mac: one agent, team or compare"></td>
-    <td><img src="assets/screens/mac-main-dark.webp" alt="Codo for Mac in dark appearance"></td>
-  </tr>
-  <tr>
-    <td align="center">One agent, a team, or compare models</td>
-    <td align="center">Light and dark, in 18 languages</td>
-  </tr>
-</table>
 
 ## How Codo compares
 
@@ -410,7 +417,7 @@ the same turn moves on to the next brain with the whole history, files and plan.
 ```
  you ── codo (terminal, browser window or the Mac app)
           │
-          ├─ brain: MaddLabs, DomaAI, your API keys, a local model,
+          ├─ brain: DomaAI, your API keys, a local model,
           │         or Claude Code / Codex / Gemini CLI / ACP agents on this computer
           │         (on a plan limit or provider error the turn moves to the next one)
           │
@@ -452,7 +459,7 @@ the same turn moves on to the next brain with the whole history, files and plan.
 | Models | OpenAI, Anthropic, xAI, Google, Mistral, DeepSeek, Groq, OpenRouter, Ollama, LM Studio, any `/v1` URL, several accounts at once | `codo login`, `codo accounts`, `/model` |
 | Agents you already pay for | Claude Code, Codex, Gemini CLI and ACP agents as brains, with automatic fallback | `codo agents`, `codo login agent` |
 | MCP | Use MCP servers in Codo, and expose Codo's browser, team and mail tools to other agents | `codo mcp` |
-| Skills | Skills the agent writes for itself, per project or global, and skills from GitHub | `codo skills`, `/skill` |
+| Skills | The DomaAI catalogue, skills from GitHub and skills the agent writes for itself, per project or global | `codo skills`, `/skill` |
 | Project memory | `Codo.md` read at every start, `/init` writes one | `/init` |
 | Your commands | Markdown files become slash commands | `.codo/commands/NAME.md` |
 | Phone | Follow the session and answer its questions from the DomaAI app | `codo serve`, `codo pair`, `/rc` |
@@ -574,9 +581,8 @@ Codo works with a DomaAI account; the Free plan is enough. On the first start Co
 email and the 6-digit code it sends you, and creates the account if the address is new. With a plan
 that includes DomaAI models you can start right away. Otherwise choose where the models come from:
 
-1. **MaddLabs account**, free credits to start (see below)
+1. **Agents on this computer**: Claude Code, Codex or Gemini CLI on your existing plan
 2. **Your own API key** or a local model (Ollama, LM Studio)
-3. **Agents on this computer**: Claude Code, Codex or Gemini CLI on your existing plan
 
 Then Codo asks you to trust the folder.
 
@@ -629,13 +635,6 @@ Tab completion also offers real names: `codo model <Tab>` lists your models and 
 your skills, read from local settings without the network. In PowerShell add it to your profile with
 `codo completion powershell >> $PROFILE`, in Nushell with
 `codo completion nu | save -f ($nu.data-dir | path join "vendor/autoload/codo.nu")`.
-
-## Free credits
-
-Signing in with MaddLabs (`codo login maddlabs`) gives a new account a one-time pack of
-2 million free tokens on Qwen3.8 27B, hosted in the EU, and doubles the first top up. Terms:
-[maddlabs.co/legal/trial](https://maddlabs.co/legal/trial). After the trial you pay per token from a
-prepaid balance at [maddlabs.co](https://maddlabs.co), or switch to your own key at any time.
 
 ## Connecting models
 
