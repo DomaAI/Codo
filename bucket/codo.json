@@ -1,12 +1,12 @@
 {
-    "version": "0.36.9",
+    "version": "0.37.0",
     "description": "Team of AI agents on the plans you already pay for: Claude Code, Codex, Gemini CLI, any API or a local model.",
     "homepage": "https://domaai.pl/en/codo",
     "license": "Apache-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/DomaAI/Codo/releases/download/v0.36.9/codo-windows-x64.exe#/codo.exe",
-            "hash": "65cf8c4a5864f1d4980ee3cc59e3e47f01d31269ef67e12a75e5c644351cba03"
+            "url": "https://github.com/DomaAI/Codo/releases/download/v0.37.0/codo-windows-x64.exe#/codo.exe",
+            "hash": "93d0e8d8cac964a58126d4e9d845ee3280d227c50932d0448a40f30e9bbca728"
         }
     },
     "bin": "codo.exe",
