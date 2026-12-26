@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.1
+
+- **The side bar has the tabs of the DomaAI web chat.** Studio, Meeting, Calendar, Images, Video, Files, Projects, Connectors and Skills sit next to Codo's own places. Skills and Connectors open as full pages in Codo; the others open the same view as on domaai.pl (inside Codo on macOS, in their own window on Windows and Linux). With the conversations panel open, Images, Video, Files and Projects are in that panel under the search, so nothing is listed twice.
+- **Accounts and the Codo mark stay at the bottom.** In a short window only the middle of the bar scrolls.
+- **No more credits.** The terminal and the window show how much of your plan limit work used, for example "1.2%", and limits for agents and groups are set the same way.
+
 ## 0.37.0
 
 - **Signing out always works.** Sign out used to wait for the agent to finish its turn and for the server to answer, so it could look as if nothing happened. Now this computer forgets the account right away, also while the agent is working or without internet, and the server is told afterwards. If it could not be reached, Codo says so.
