@@ -536,13 +536,13 @@ class CodoAppServerTests(unittest.TestCase):
 
 
 class CodoFirstRunLoginTests(unittest.TestCase):
-    """Pierwszy start bez konta: MaddLabs z darmowymi kredytami na górze listy."""
+    """Pierwszy start bez konta: MaddLabs z darmowym startem na górze listy."""
 
     def test_first_run_puts_maddlabs_free_credits_first(self):
         found = [("claude", "/usr/bin/claude")]
         ways = cli._login_ways(True, found)
         self.assertEqual([k for k, _ in ways][:4], ["maddlabs", "endpoint", "agent", "domaai"])
-        self.assertIn(cli._L("Zaloguj się kontem MaddLabs: darmowe kredyty na start"), ways[0][1])
+        self.assertIn(cli._L("Zaloguj się kontem MaddLabs: darmowy start"), ways[0][1])
         self.assertEqual(len(ways), len(cli._LOGIN_WAYS) + 1)
 
     def test_logged_in_keeps_regular_order(self):
@@ -550,8 +550,8 @@ class CodoFirstRunLoginTests(unittest.TestCase):
         self.assertEqual(ways, list(cli._LOGIN_WAYS))
 
     def test_english_label(self):
-        self.assertEqual(cli._EN["Zaloguj się kontem MaddLabs: darmowe kredyty na start"],
-                         "Sign in with MaddLabs: free credits to start")
+        self.assertEqual(cli._EN["Zaloguj się kontem MaddLabs: darmowy start"],
+                         "Sign in with MaddLabs: free to start")
 
 
 if __name__ == "__main__":
