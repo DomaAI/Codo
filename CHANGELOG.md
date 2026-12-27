@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.37.3
+
+- **English messages are in English.** 239 engine messages, mostly in groups, accounts, files and Google tools, appeared in Polish for everyone. They now follow the language you chose, and a test keeps every new message covered.
+- **No pulsing ring around agents' faces.** Agents in groups, rooms and the side bar stay still while they work. The typing dots still show who is writing.
+- **The send button stays in the message field.** With the Changes panel open or in a narrow window, the model name now gives way instead of pushing the button out.
+- **Groups answer in your language.** Agents reply in the language of your last message, and internal hand-off lines no longer show in the live status.
+
 ## 0.37.2
 
 - **One background in the dark theme.** The strip under the message box was darker than the conversation above it, and Office, Bots, Groups, Workflows and Hand over work had a different shade than the side bar. Now the whole window has one colour.
