@@ -64,16 +64,16 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screens/app-task-dark.webp">
-    <img src="assets/screens/app-task.webp" width="900" alt="Codo at work: the task Add free shipping over $50, the changed file with its diff, 48 passing tests and Claude Code as the model">
-  </picture>
-  <br><sub>Ask for a change, see every step and every edit, take back what you don't like.</sub>
+  <img src="assets/demo/many-brains.webp" width="900" alt="Recording: a task runs on Claude Code, Claude Code reaches its plan limit and Codex finishes the same turn">
+  <br><sub>Claude Code hits its plan limit in the middle of a task. Codex picks up the same turn, with the whole history, files and plan.</sub>
 </p>
 
 **Codo is a free, open source app and terminal agent.** It runs Claude Code on your Claude plan, Codex on your ChatGPT
 plan, Gemini CLI, Cursor CLI, GitHub Copilot CLI and 20 more, plus any API key or a local model. They all share one
 conversation, so switching between them never means starting over.
+
+> If Codo saves you from one plan limit, [give it a star](https://github.com/DomaAI/Codo). It is a small project and
+> stars are how other developers find it.
 
 ## What you can do with it
 
@@ -131,19 +131,27 @@ codo host status   # who is running, what it did, how much of the daily limit is
 
 ## See it work
 
-<h3 align="center">One conversation, many brains</h3>
+<h3 align="center">Every step and every edit in the open</h3>
 
 <p align="center">
-  <img src="assets/demo/many-brains.webp" width="900" alt="Recording: a task runs on Claude Code, Claude Code reaches its plan limit and Codex finishes the same turn">
-  <br><sub>Claude Code hits its plan limit in the middle of a task. Codex picks up the same turn, with the whole history, files and plan.</sub>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screens/app-task-dark.webp">
+    <img src="assets/screens/app-task.webp" width="900" alt="Codo at work: the task Add free shipping over $50, the changed file with its diff, 48 passing tests and Claude Code as the model">
+  </picture>
+  <br><sub>Ask for a change, see every step and every edit, take back what you don't like.</sub>
 </p>
 
 <a name="agents-that-work-together"></a>
 <h3 align="center">Agents that work together</h3>
 
 <p align="center">
-  <img src="assets/demo/group-brainstorm.webp" width="900" alt="Recording in the Codo Mac app: a ready Brainstorm team of Luna, Josh and Mia is created, gets one question, and the agents answer, react to each other and Mia hands Josh a trademark check that he runs on the web">
-  <br><sub><b>Conversation.</b> Pick a ready team, ask once. Agents answer as themselves, react to each other and hand off tasks: Mia asks Josh to check trademarks, Josh searches the web.</sub>
+  <img src="assets/demo/agents-together.webp" width="900" alt="Recording: Luna splits a launch into three tasks and sends them to Max, Josh and Mia, who work at the same time on Codex, Gemini and Claude Code and report back in the group">
+  <br><sub><b>They message each other.</b> Luna hands out the tasks, Max, Josh and Mia work at the same time, each on its own model, and report back in the group.</sub>
+</p>
+
+<p align="center">
+  <img src="assets/demo/group-brainstorm.webp" width="900" alt="Recording in the Codo Mac app: a ready Brainstorm team of Luna, Josh and Mia is created and gets one question, each agent answers with its own idea, and Luna and Mia ask Josh to check their names on the web">
+  <br><sub><b>Conversation.</b> Pick a ready team, ask once. Everyone answers with their own idea, then Luna and Mia ask Josh to check the names and he searches the web.</sub>
 </p>
 
 <p align="center">
@@ -166,7 +174,7 @@ Six ways for a group to work, picked per message from the composer:
 
 <p align="center">
   <img src="assets/demo/office-deck.webp" width="900" alt="Recording in the Codo Mac app: Office gets a one line brief and Claude Code builds a six slide investor deck for a coffee roastery, with a chart, slide by slide">
-  <br><sub><b>Presentation.</b> One sentence in Office, and Claude Code builds a six slide investor deck with a chart. Edit it, present it or export to PPTX and PDF.</sub>
+  <br><sub><b>Presentation.</b> One brief in Office, and Claude Code builds a six slide investor deck with a chart. Edit it, present it or export to PPTX and PDF. Waiting time is cut from the recording.</sub>
 </p>
 
 <p align="center">
@@ -184,8 +192,8 @@ Six ways for a group to work, picked per message from the composer:
 <h3 align="center">Your agent, with a face</h3>
 
 <p align="center">
-  <img src="assets/demo/agent-creator.webp" width="900" alt="Recording: the agent creator, a new agent called Nova changes from a cube to a cloud to a kitten and its liquid colours mix live">
-  <br><sub>Name it, pick a shape and mix its liquid. The face is alive while you shape it, then choose the brain it thinks with.</sub>
+  <img src="assets/demo/agent-creator.webp" width="900" alt="Recording: the agent creator, a new agent called Nova changes from a sphere to a cube, a cloud and a plush kitten and its colours mix live">
+  <br><sub>Name it, pick a shape and colours, make it plush or liquid. The face is alive while you shape it, then choose the brain it thinks with.</sub>
 </p>
 
 ## Get Codo
@@ -342,13 +350,13 @@ Version 0.37 with sample data. The window is the same on Windows and Linux (`cod
 </table>
 
 <details>
-<summary><b>More: files, changes, reviews, pull requests and the agent creator</b> (recorded in earlier versions)</summary>
+<summary><b>More: files, changes, reviews, pull requests, groups and the agent creator</b></summary>
 <br>
 
 <table>
   <tr>
     <td width="50%"><img src="assets/screens/win-files.webp" alt="Attached files as cards, file links in the answer and the @ file list"></td>
-    <td width="50%"><img src="assets/screens/win-changes.webp" alt="Changes panel: changed files and a side by side diff with accept and reject"></td>
+    <td width="50%"><img src="assets/screens/win-changes.webp" alt="Changes panel: five changed files and a diff with Accept and Reject for every part"></td>
   </tr>
   <tr>
     <td align="center">Files in the conversation: cards, links, <code>@</code></td>
