@@ -49,7 +49,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.37.3"
+VERSION = "0.38.0"
 APP_NAME = "Codo"
 PROJECT_NOTES = "Codo.md"        # pamięć projektu; DOMAAI.md czytany dla zgodności
 DEFAULT_API_URL = "https://bymadd.pl"
@@ -16774,7 +16774,7 @@ def _app_status() -> None:
               agent=_app_agent(),
               # Lokalnie albo z lustrem sesji w aplikacji DomaAI (wymaga konta DomaAI).
               sync_available=domaai and not os.environ.get("CODO_APP_LOCAL_ONLY"),
-              sync_on=load_settings().get("app_sync") is True, sync_active=bool(SYNC.enabled),
+              sync_on=_app_sync_on(), sync_active=bool(SYNC.enabled),
               rc_on=bool(SYNC.rc), rc_url=SYNC.url or "",
               session={"credits": SESSION.get("spent", 0), "steps": SESSION.get("steps", 0),
                        "remaining": SESSION.get("remaining")},
@@ -17377,6 +17377,23 @@ def _konta_limity() -> list:
     return out
 
 
+def _app_sync_on() -> bool:
+    """Rozmowy z okna w aplikacji DomaAI: domyślnie tak, jak w terminalu. Kto wyłączył, zostaje przy lokalnych."""
+    st = load_settings()
+    return st.get("app_sync") is not False and st.get("sync_sessions") is not False
+
+
+def _app_rc_polecenie(text: str) -> bool | None:
+    """„/rc” i „/rc off” wpisane w polu okna: True włącza, False wyłącza, None to zwykła wiadomość."""
+    t = text.strip().lower().split()
+    if not t or t[0] != "/rc" or len(t) > 2:
+        return None
+    if len(t) == 1:
+        return not SYNC.rc
+    return {"on": True, "włącz": True, "wlacz": True, "off": False, "wyłącz": False, "wylacz": False,
+            "stop": False, "0": False, "1": True}.get(t[1])
+
+
 def app_server(creds: dict | None, model: str | None) -> int:
     """codo app-server: Codo jako silnik aplikacji okienkowej (jedna rozmowa w bieżącym folderze)."""
     global _INPUT_MODE
@@ -17390,7 +17407,8 @@ def app_server(creds: dict | None, model: str | None) -> int:
         sys.stdin.reconfigure(encoding="utf-8", errors="replace")
     except (AttributeError, ValueError, OSError):
         pass  # nosec B110 — stdin podmieniony (testy) albo brak
-    # Domyślnie okno działa lokalnie (bez lustra sesji na serwerze). Tryb „Synced” (ustawienie app_sync,
+    # 28.12.2026 (user: „wszystkie rozmowy odpalane w Codo mają być w aplikacji”): okno wysyła przebieg
+    # rozmowy na konto tak samo jak terminal. Wyłącza to przełącznik „Local” (app_sync=false). Tryb „Synced” (app_sync,
     # tylko z kontem DomaAI) pokazuje sesję w aplikacji DomaAI na telefonie i w przeglądarce.
     SESSION["app"] = True
     try:
@@ -17410,14 +17428,25 @@ def app_server(creds: dict | None, model: str | None) -> int:
             SYNC.start(creds, current_model(model), mode)
         else:
             os.environ["DOMA_NO_SYNC"] = "1"
-    set_sync(load_settings().get("app_sync") is True)
+    set_sync(_app_sync_on())
 
     def run_turn(text: str, echo: bool = True, chat: bool = False, remote: bool = False, brain: str = "",
                  queued_at: float | None = None) -> bool:
         """brain: model tylko na tę turę (węzeł workflowu), bez zapisu w ustawieniach."""
         content, attached = _expand_mentions(text)
         if SYNC.enabled:
-            SYNC.add("user", {"tekst": text, "zrodlo": "telefon" if remote else "mac"})
+            st = load_settings()
+            if "app_sync" not in st and not st.get("app_sync_info"):
+                # Raz, przy pierwszej rozmowie po zmianie: ma być jasne, że rozmowa jest też na koncie.
+                _app_emit("info", tekst=_L("Rozmowy z tego okna są też w aplikacji DomaAI, w zakładce Codo. "
+                                           "Wyłączysz to w Ustawienia → Prywatność."))
+                st["app_sync_info"] = True
+                save_settings(st)
+            # Ta sama rozmowa co w zwykłym czacie aplikacji: tury Lopusa zapisuje serwer, resztę lustro (jak w terminalu).
+            _m = brain or current_model(model)
+            SYNC.add("user", {"tekst": text, "zrodlo": "telefon" if remote else "mac",
+                              **({"lustro": True} if _m not in ("lopus", "lopus-pro")
+                                 and not maddlabs_with_domaai_tools(_m) else {})})
         if len(messages) == 1:
             messages[0] = system_message(SYSTEM_PROMPT)   # świeża persona agenta i notatki projektu
         if chat:
@@ -17524,6 +17553,12 @@ def app_server(creds: dict | None, model: str | None) -> int:
             continue
         msg = inbox.pop(0)
         kind = msg.get("type")
+        if kind == "send" and not msg.get("remote"):
+            # Jak w terminalu: /rc z klawiatury okna. Z telefonu nie działa (sterowanie włącza tylko ten komputer).
+            rc_on = _app_rc_polecenie(str(msg.get("text") or ""))
+            if rc_on is not None:
+                msg = {"type": "rc", "on": rc_on, "polecenie": True}
+                kind = "rc"
         if kind == "quit":
             SYNC.close()
             return 0
@@ -17547,8 +17582,17 @@ def app_server(creds: dict | None, model: str | None) -> int:
                     set_sync(True)
                 url = SYNC.set_rc(on) if (on or SYNC.enabled) else ""
                 _app_emit("rc", on=bool(SYNC.rc), url=url or "")
+                if msg.get("polecenie"):
+                    _app_emit("info", tekst=_L("Możesz pisać do tej rozmowy z telefonu: aplikacja DomaAI, zakładka Codo.")
+                              if SYNC.rc else _L("Telefon widzi przebieg sesji, ale nie może do niej pisać."))
             except (ApiError, urllib.error.URLError, OSError) as exc:
                 _app_emit("rc", on=False, url="", error=describe_error(exc))
+                if msg.get("polecenie"):
+                    _app_emit("info", tekst=describe_error(exc), blad=True)
+            if msg.get("polecenie"):
+                # Okno po wysłaniu wiadomości czeka na koniec tury: bez niego zostałoby na „myśli”.
+                _app_emit("turn_end", ok=True, seconds=0, credits=SESSION.get("spent", 0), convo_id=SESSION.get("convo_id"),
+                          files=[], title=SESSION.get("custom_title") or "")
             _app_status()
             continue
         if kind == "_team_chat":
@@ -60715,6 +60759,8 @@ _EN = {
 "Zgoda „zawsze” z telefonu obowiązuje jednorazowo, a komendy z ukośnikiem działają tylko z tej klawiatury.": "An \"always\" approval from your phone applies once, and slash commands work only from this keyboard.",
 "Wyłącza się samo po 8 godzinach bez wiadomości z telefonu i z końcem sesji.": "Turns off automatically after 8 hours without a message from your phone and when the session ends.",
 "/rc off — wyłącz": "/rc off — turn off",
+"Rozmowy z tego okna są też w aplikacji DomaAI, w zakładce Codo. Wyłączysz to w Ustawienia → Prywatność.": "Conversations from this window are also in the DomaAI app, in the Codo tab. You can turn this off in Settings → Privacy.",
+"Możesz pisać do tej rozmowy z telefonu: aplikacja DomaAI, zakładka Codo.": "You can write to this conversation from your phone: DomaAI app, Codo tab.",
 "Sprawdzam {0}/cli/doma …": "Checking {0}/cli/doma …",
 "✓ Zaktualizowano: {0} → {1}": "✓ Updated: {0} → {1}",
 "{0} {1} · diagnoza\n": "{0} {1} · diagnosis\n",
