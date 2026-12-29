@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.39.1
+
+- **Codex, Claude Code and your own accounts are back in the Office model menu** (Windows and Linux). The menu stopped after 40 models and connected agents come after the DomaAI models, so they never showed up. Now they come first, every model is listed and the menu scrolls.
+- **A new Office file starts a new agent session.** Codex and Claude Code used to continue the session of the previous file and mixed its content into the new one.
+- **A Codex warning no longer marks a finished job as failed.** Messages such as an unknown model name or a reconnect are kept as notes when the turn completes.
+- **Choose the photos for a new file:** automatic, from the web, or no photos.
+- **Steadier photo search.** Searches run one after another, results are remembered for a day, photo sources that ask for a break get one, and near-identical shots of one place no longer fill the first page.
+
 ## 0.39.0
 
 - **Photos in Office.** Click an empty picture slot or Picture, search and insert a free photo. Only photos you may use, also commercially: CC0, public domain and CC BY. The license is checked again when the photo is saved.
