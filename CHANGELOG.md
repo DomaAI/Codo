@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.39.0
+
+- **Photos in Office.** Click an empty picture slot or Picture, search and insert a free photo. Only photos you may use, also commercially: CC0, public domain and CC BY. The license is checked again when the photo is saved.
+- **The source is added for you.** The author, the license and links to both appear under the photo and stay in PowerPoint, Word and PDF exports.
+- **Codo picks photos by itself** when it builds a presentation, a poster or a document. Claude Code, Codex and other connected agents can do it too.
+- **`codo photos search` and `codo photos save`** do the same in the terminal.
+- **Office in the light theme is readable.** Slide numbers, the outline and the sheet bar now follow the theme of the window.
+
 ## 0.38.2
 
 - **The Skills page looks like on domaai.pl and in the phone app.** Categories at the side, recommended sets, and single skills or whole sets to browse. Every set has its own page with ready examples, its skills and its source.
