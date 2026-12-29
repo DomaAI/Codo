@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.38.2
+
+- **The Skills page looks like on domaai.pl and in the phone app.** Categories at the side, recommended sets, and single skills or whole sets to browse. Every set has its own page with ready examples, its skills and its source.
+- **Top and ratings.** See the best rated and most used sets and their GitHub stars, and rate the sets you use.
+- **Search finds other forms of a word** and highlights what it found. "Use" opens a conversation with the skill ready to go.
+- **The side bar stays the same everywhere.** All its icons stay in place when the list of conversations is open.
+
 ## 0.38.0
 
 - **Conversations from the Codo window are in the DomaAI app.** Until now only terminal sessions showed up there. When you are signed in to DomaAI, conversations from the window now appear in the Codo tab of the app too, in the same chat you use with DomaAI. Codo tells you once, and Settings → Privacy turns it off. If you had chosen Local, nothing changes: your conversations stay on this computer. Without a DomaAI account nothing is sent either.
