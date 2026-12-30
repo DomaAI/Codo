@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.39.2
+
+- **A free account no longer looks signed out.** Skills and Connections kept asking people on the Free plan to sign in, right after a successful sign-in. They now say which plan they need, with a button to the plans and one to sign in again once you have a plan.
+
 ## 0.39.1
 
 - **Codex, Claude Code and your own accounts are back in the Office model menu** (Windows and Linux). The menu stopped after 40 models and connected agents come after the DomaAI models, so they never showed up. Now they come first, every model is listed and the menu scrolls.
