@@ -2,7 +2,8 @@
 
 ## 0.39.2
 
-- **A free account no longer looks signed out.** Skills and Connections kept asking people on the Free plan to sign in, right after a successful sign-in. They now say which plan they need, with a button to the plans and one to sign in again once you have a plan.
+- **Skills are free in Codo.** The whole DomaAI skill catalogue now works on every plan, the Free plan included. If you are on Free and already signed in, sign in once more to turn it on.
+- **A free account no longer looks signed out.** Skills kept asking people on the Free plan to sign in, right after a successful sign-in. Connections now says which plan it needs instead of asking you to sign in.
 
 ## 0.39.1
 
