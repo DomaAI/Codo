@@ -27,6 +27,22 @@ class ZgodaNaZmiany(unittest.TestCase):
         cli.SESSION.clear()
         cli.SESSION.update(self._session)
 
+    def test_kopia_zespolu_nie_pyta_a_projekt_pyta(self):
+        import tempfile
+        stary = os.getcwd()
+        with tempfile.TemporaryDirectory() as d:
+            kopia, projekt = Path(d) / ".codo/kopie/projekt/run--b", Path(d) / "projekt"
+            kopia.mkdir(parents=True)
+            projekt.mkdir()
+            try:
+                with patch.object(cli.Path, "home", return_value=Path(d)):
+                    os.chdir(kopia)
+                    self.assertTrue(cli._w_kopii_projektu())
+                    os.chdir(projekt)
+                    self.assertFalse(cli._w_kopii_projektu())
+            finally:
+                os.chdir(stary)
+
     def pytaj(self, name, args, auto=False, zgoda=True, terminal=True):
         with patch.object(cli, "_can_ask_outside", return_value=terminal), \
                 patch.object(cli, "_confirm_action", return_value=zgoda) as ask:

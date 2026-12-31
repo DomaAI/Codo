@@ -11956,6 +11956,15 @@ _ZMIENIA_PLIKI = {"write_file", "edit_file", "multi_edit", "replace_lines", "ins
                   "write_text", "write_page", "scaffold", "restore", "upload_image", "file_op"}
 
 
+def _w_kopii_projektu() -> bool:
+    """Członek zespołu albo grupy pracuje na kopii w ~/.codo/kopie, a zmiany i tak idą do przeglądu użytkownika.
+    Pytanie o każdy plik zatrzymywałoby go w tle."""
+    try:
+        return (Path.home() / ".codo" / "kopie").resolve() in Path.cwd().resolve().parents
+    except (OSError, RuntimeError):
+        return False
+
+
 def _zgoda_na_zmiane(name: str, args: dict, auto_yes: bool) -> str:
     """Tryb manual obiecuje pytanie przed komendami i zmianami, a o pliki w projekcie Codo nie pytało (recenzja
     30.12.2026). Pyta raz: „nie pytaj więcej” zapamiętuje zgodę na zmiany plików w tym folderze.
@@ -11964,6 +11973,8 @@ def _zgoda_na_zmiane(name: str, args: dict, auto_yes: bool) -> str:
     if auto_yes or name not in _ZMIENIA_PLIKI or args.get("dry_run") or SESSION.get("tryb_auto"):
         return ""
     if name == "file_op" and str(args.get("action") or "").lower() == "delete":
+        return ""
+    if _w_kopii_projektu():
         return ""
     if _APP["out"] is None and (SESSION.get("noninteractive") or not _can_ask_outside()):
         return ""
