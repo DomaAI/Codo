@@ -36,11 +36,19 @@ class Zamkniecie(unittest.TestCase):
              "CODO_NO_UPDATE": "1", **env}
         with open(self.log, "wb") as out:
             p = subprocess.Popen([*przed, sys.executable, PLIK, "ui", *args], cwd=self.dir, env=e,
-                                 stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
-        self.addCleanup(lambda: p.poll() is None and p.kill())
+                                 stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True,
+                                 # CI bywa uruchomione przez nohup, a ignorowanie SIGHUP przechodzi na potomne procesy
+                                 preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_DFL))
+        self.addCleanup(self.dobij, p)
         self.czekaj(p, "http://")
         time.sleep(1)     # obsługa sygnałów staje tuż po wydrukowaniu adresu
         return p
+
+    @staticmethod
+    def dobij(p):
+        if p.poll() is None:
+            p.kill()
+        p.wait(10)
 
     def czekaj(self, p, tekst, ile=30):
         koniec = time.time() + ile
