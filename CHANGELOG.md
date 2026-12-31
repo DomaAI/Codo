@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.39.3
+
+- **Manual mode asks before it changes files.** Codo promised to ask about commands and changes, but wrote files in the project without a question. It now asks once, with "don't ask again in this folder". Auto mode and `codo -p` work as before.
+- **English stays English.** Codo tells the DomaAI server which language you use, so statuses, the plan and answers no longer come back in Polish.
+- **Programs started by Codo use the libraries of your system** (Linux and Mac, single file). Python, ffprobe and git loaded the libraries packed inside Codo, which broke `ssl` in Python and `ffprobe`.
+- **Your plan lasts longer.** The DomaAI server now reuses the shared start of a conversation instead of paying for it again in every message.
+- **Checked on long-term releases:** Ubuntu 22.04, 24.04 and 26.04, Debian 12 and 13. The single file and `codo ui` are tested on each of them before every release.
+
 ## 0.39.1
 
 - **Codex, Claude Code and your own accounts are back in the Office model menu** (Windows and Linux). The menu stopped after 40 models and connected agents come after the DomaAI models, so they never showed up. Now they come first, every model is listed and the menu scrolls.

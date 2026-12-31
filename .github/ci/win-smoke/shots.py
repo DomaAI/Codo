@@ -114,7 +114,10 @@ with sync_playwright() as pw:
                 shoot(page, f"5-tools-{lang}")
                 yes = page.get_by_role("button", name=_re.compile("^(Tak|Yes)$"))
                 if yes.count():
-                    yes.first.click()
+                    yes.first.click()              # manual mode asks before the file is written
+                    page.wait_for_timeout(5000)
+                    if yes.count():
+                        yes.first.click()          # and before the command
                     try:
                         page.locator("p", has_text="Komenda zwróciła").first.wait_for(timeout=40000)
                     except Exception as e:

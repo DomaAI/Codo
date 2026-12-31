@@ -583,6 +583,9 @@ class CodoUiTests(unittest.TestCase):
         c.listen()
         c.wait("ready")
         c.send({"type": "send", "text": "popraw umowę: kaucja 3000"})
+        zapis = c.wait("ask")
+        self.assertIn("umowa.docx", zapis["szczegol"])
+        c.send({"type": "answer", "id": zapis["id"], "value": 1})
         edit = c.wait("edit", timeout=40)
         self.assertEqual((edit["plik"], edit["format"], edit["dodane"], edit["usuniete"]), ("umowa.docx", "DOCX", 1, 1))
         self.assertIn("-Kaucja wynosi 2000 zł.", edit["diff"])
@@ -806,7 +809,12 @@ class CodoUiTests(unittest.TestCase):
 
         # zgoda: komenda czeka na kartę, „Tak” ją uruchamia, edycja pliku przychodzi z diffem
         c.send({"type": "send", "text": "zapisz notatkę i sprawdź"})
-        ask = c.wait("ask")
+        # tryb manual pyta też o zapis pliku (31.12.2026); przed zgodą pliku nie ma
+        zapis = c.wait("ask")
+        self.assertIn("notatka.md", zapis["szczegol"])
+        self.assertFalse((self.proj / "notatka.md").exists())
+        c.send({"type": "answer", "id": zapis["id"], "value": 1})
+        ask = c.wait("ask", where=lambda e: e["id"] != zapis["id"])
         self.assertIn("echo gotowe", ask["szczegol"])
         self.assertEqual([o["value"] for o in ask["opcje"]], [1, 2, 0])
         self.assertEqual(c.send({"type": "answer", "id": ask["id"], "value": 1})[0], 200)
