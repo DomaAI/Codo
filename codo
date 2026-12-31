@@ -49,7 +49,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.39.3"
+VERSION = "0.39.4"
 APP_NAME = "Codo"
 PROJECT_NOTES = "Codo.md"        # pamięć projektu; DOMAAI.md czytany dla zgodności
 DEFAULT_API_URL = "https://bymadd.pl"
@@ -2080,7 +2080,7 @@ class _Live:
         icon = icon or self.tool_icon or "●"
         if full is not None:
             # 23.11.2026 Log-Bot: pełny (przycięty, bez sekretów) wynik i czas trwania narzędzia
-            _app_emit("tool_result", nazwa=name, naglowek=_plain(header), ok=ok, pelny=_log_clip(str(full)),
+            _app_emit("tool_result", nazwa=name, naglowek=_plain(header), ok=ok, pelny=_log_clip(_wynik_na_ekran(name, str(full))),
                       ms=round((_t.monotonic() - (self.tool_t0 or _t.monotonic())) * 1000))
         with self.lock:
             had = bool(self.tool) or self.tool_paused
@@ -6571,6 +6571,14 @@ def t_backups(args):
     return "\n".join(out[-120:]) or "(brak kopii dla tej ścieżki)"
 
 
+def _node_error(out: str) -> str:
+    """„:12: SyntaxError: …” z wyjścia node --check. Ostatnia linia to wersja Node, a nie błąd."""
+    lines = (out or "").strip().splitlines()
+    msg = next((x.strip() for x in lines if re.match(r"\s*\w*Error\b.*:", x)), "")
+    at = re.search(r":(\d+)$", lines[0].strip()) if lines else None
+    return (f":{at.group(1)}" if at else "") + ": " + (msg or "błąd składni JS")[:200]
+
+
 def t_check(args):
     """Sam sprawdza projekt: składnia JSON/Python/JS (node --check). Zwraca
     listę błędów albo potwierdzenie. Nie wykonuje kodu użytkownika."""
@@ -6592,20 +6600,22 @@ def t_check(args):
             if suf == ".json":
                 _json.loads(f.read_text(encoding="utf-8-sig")); checked += 1
             elif suf == ".py":
-                compile(f.read_bytes(), str(f), "exec"); checked += 1   # bajty: kodowanie z nagłówka pliku, nie z systemu
+                compile(f.read_bytes(), str(f), "exec", dont_inherit=True); checked += 1   # bajty: kodowanie z nagłówka pliku, nie z systemu
             elif suf in (".js", ".mjs", ".cjs"):
                 r = subprocess.run(["node", "--check", str(f)],
                                    capture_output=True, text=True, timeout=20)
                 checked += 1
                 if r.returncode != 0:
-                    err = (r.stderr or r.stdout).strip().splitlines()
-                    problems.append(f"{rel}: {err[-1][:200] if err else 'błąd składni JS'}")
-        except FileNotFoundError:
-            node_missing = True  # brak node — pomijamy JS
+                    problems.append(f"{rel}{_node_error(r.stderr or r.stdout)}")
+        except FileNotFoundError as e:
+            if suf in (".js", ".mjs", ".cjs"):
+                node_missing = True  # brak node — pomijamy JS
+            else:
+                problems.append(f"{rel}: {e.strerror or e}")   # np. zerwany skrót do pliku
         except SyntaxError as e:
             problems.append(f"{rel}:{e.lineno}: {e.msg}")
         except Exception as e:
-            problems.append(f"{rel}: {str(e).splitlines()[0][:200]}")
+            problems.append(f"{rel}: {(str(e).splitlines() or [type(e).__name__])[0][:200]}")
     head = f"Sprawdzono {checked} plików. "
     if node_missing:
         head += "(node niedostępny — pliki JS pominięte) "
@@ -6708,7 +6718,7 @@ def t_run_tests(args, auto_yes=False):
     if not cmd:
         return ("BŁĄD: nie wykryto testów (brak pytest/tests/ ani "
                 "package.json scripts.test). Mogę je napisać — zapytaj usera.")
-    _note("Testy", f"{bold(desc)}")
+    _note(_L("Testy"), f"{bold(desc)}")
     if not auto_yes:
         if not confirm_action(_L("Uruchomić testy?"), desc, ["tests", cmd]):
             return "ODRZUCONE przez użytkownika — nie uruchamiam testów."
@@ -12593,15 +12603,53 @@ def _tool_detail(name: str, args: dict) -> str:
     return value
 
 
+# Wyniki narzędzi czyta też model i kod (przedrostki BŁĄD, ODRZUCONE), więc zostają po polsku w środku,
+# a na ekran idą w języku okna. Tłumaczymy tylko nasze komunikaty, nigdy treść plików i komend.
+_WYNIK_RX = (
+    (r"^Sprawdzono (\d+) plików\. ", r"Checked \1 files. "),
+    (r"\(node niedostępny — pliki JS pominięte\) ", "(node is not available, JS files skipped) "),
+    (r"ZNALEZIONO (\d+) błędów:", r"FOUND \1 errors:"),
+    (r"Brak błędów składni ✓", "No syntax errors ✓"),
+    (r": błąd składni JS$", ": JS syntax error"),
+    (r"^── składnia \(check\) ──$", "── syntax (check) ──"),
+    (r"^OK — brak uwag$", "OK, nothing to report"),
+    (r"^OK — brak błędów typów$", "OK, no type errors"),
+)
+_WYNIK_PRZEDROSTKI = (("BŁĄD", "ERROR"), ("ODRZUCONE przez użytkownika", "Declined by you"), ("ODRZUCONE", "DECLINED"),
+                      ("ANULOWANE", "CANCELLED"), ("PRZERWANE przez użytkownika", "Interrupted by you"),
+                      ("PRZERWANE", "INTERRUPTED"))
+
+
+def _wynik_na_ekran(name: str, text: str) -> str:
+    if ui_lang() == "pl" or not text:
+        return text
+    whole = _EN_WYNIK.get(text.strip())
+    if whole:
+        return whole
+    if name in ("check", "lint"):
+        for rx, en in _WYNIK_RX:
+            text = re.sub(rx, en, text, flags=re.M)
+    elif name == "run_tests":
+        text = re.sub(r"\A(.*) → BŁĘDY \(exit=", r"\1 → FAILED (exit=", text)
+    elif name == "run_code":
+        text = re.sub(r"\A(exit=-?\d+) \(brak wyjścia\)\Z", r"\1 (no output)", text)
+    for pl, en in _WYNIK_PRZEDROSTKI:
+        if text.startswith(pl):
+            return en + text[len(pl):]
+    return text
+
+
 def _result_lines(name: str, result: str, show_full: bool = False) -> list:
     """Krótki opis wyniku narzędzia pod nagłówkiem (pod ⎿)."""
     text = _terminal_text(result or "").strip("\n")
+    failed = text.startswith(("BŁĄD", "ODRZUCONE", "ANULOWANE", "PRZERWANE"))
+    text = _wynik_na_ekran(name, text)
     if not text:
         return [dim(_L("Gotowe"))]
     lines = text.splitlines()
     if show_full:
         return [dim(line) for line in lines[:40]] + ([dim(_Lf('… +{0} linii', len(lines) - 40))] if len(lines) > 40 else [])
-    if text.startswith(("BŁĄD", "ODRZUCONE", "ANULOWANE", "PRZERWANE")):
+    if failed:
         return [red(lines[0][:200])]
     if name == "run_command" or name in ("run_tests", "lint", "run_code", "install", "format"):
         head = lines[0]
@@ -12676,7 +12724,7 @@ def agent_turn(creds: dict, messages: list, model: str | None, auto_yes: bool,
             if ok:
                 line = _Lf('Myślał {0} · gotowe {1}', _duration(elapsed), clock)
             else:
-                line = f"Zatrzymano po {_duration(elapsed)} · {clock}"
+                line = _Lf("Zatrzymano po {0} · {1}", _duration(elapsed), clock)
             print("\n" + dim("✻ " + line))
             info = [line]
             if SESSION.get("turn_spent"):
@@ -28727,8 +28775,8 @@ class HostTelegram(HostChat):
                         self.emit(text=str(msg["text"]).strip(), who=str(chat), where=chat)
             except urllib.error.HTTPError as e:
                 # 409: ten sam bot ma webhook (np. workflow w DomaAI) albo słucha go inny program; Telegram pozwala na jedno
-                self._note("Ten bot jest już podłączony gdzie indziej (webhook albo inny program). Zrób osobnego bota dla Codo w @BotFather."
-                           if e.code == 409 else f"Telegram odrzucił połączenie ({e.code}).")
+                self._note(_L("Ten bot jest już podłączony gdzie indziej (webhook albo inny program). Zrób osobnego bota dla Codo w @BotFather.")
+                           if e.code == 409 else _Lf("Telegram odrzucił połączenie ({0}).", e.code))
                 time.sleep(30 if e.code in (401, 409) else 5)
             except (OSError, ValueError):
                 time.sleep(5)
@@ -28900,12 +28948,12 @@ class HostTelegramShared(HostChat):
     def _closed(self, e: ApiError) -> bool:
         """Błąd, po którym nie ma po co próbować dalej. Agenci pracują bez zmian; gospodarz spróbuje znowu po `reload`."""
         if e.status == 401:
-            self._note("DomaAI nie przyjmuje urządzenia Codo z tego serwera (odparowane albo wylogowane). Telegram przez "
-                       "wspólnego bota jest tu wyłączony, agenci pracują dalej. Zaloguj się w Codo na Macu i przenieś "
-                       "agentów na serwer jeszcze raz.")
+            self._note(_L("DomaAI nie przyjmuje urządzenia Codo z tego serwera (odparowane albo wylogowane). Telegram przez "
+                          "wspólnego bota jest tu wyłączony, agenci pracują dalej. Zaloguj się w Codo na Macu i przenieś "
+                          "agentów na serwer jeszcze raz."))
             self.lost = "signedout"
         elif (e.status == 503 and e.kod == "WYLACZONE") or e.status in (404, 405):
-            self.problem = "Telegram przez wspólnego bota jest wyłączony w DomaAI."   # po cichu: to nie awaria
+            self.problem = _L("Telegram przez wspólnego bota jest wyłączony w DomaAI.")   # po cichu: to nie awaria
             self.lost = "off"
         else:
             return False
@@ -28914,8 +28962,8 @@ class HostTelegramShared(HostChat):
 
     def _taken(self, by: str) -> None:
         """DomaAI mówi, że skrzynkę czyta kto inny (Mac ją zabrał): koniec czytania tutaj, bez wyścigu."""
-        self._note(f"Skrzynkę Telegrama czyta teraz {by or 'inne urządzenie'}. Tutaj Telegram przez wspólnego bota "
-                   "jest wyłączony, agenci pracują dalej.")
+        self._note(_Lf("Skrzynkę Telegrama czyta teraz {0}. Tutaj Telegram przez wspólnego bota jest wyłączony, "
+                       "agenci pracują dalej.", by or _L("inne urządzenie")))
         self.lost = "taken"
         self.ended = True
 
@@ -29003,13 +29051,13 @@ class HostTelegramShared(HostChat):
             r = self._request("POST", f"{self._BOX}/wyslij", {"tekst": body, "przyciski": rows}, timeout=30)
         except ApiError as e:
             if not self._closed(e):
-                self._note(f"Telegram nie przyjął wiadomości ({e.status}).")
+                self._note(_Lf("Telegram nie przyjął wiadomości ({0}).", e.status))
             return False
         except (OSError, ValueError):
             return False
         if r.get("ok") is False:
-            self._note("Czat na Telegramie nie jest już połączony z kontem (odłączony albo bot zablokowany). "
-                       "Połącz go ponownie w Codo na Macu.")
+            self._note(_L("Czat na Telegramie nie jest już połączony z kontem (odłączony albo bot zablokowany). "
+                          "Połącz go ponownie w Codo na Macu."))
             return False
         ids = [self._int(i) for i in r.get("wiadomosci") or []]
         if rows and len(ids) == 1 and ids[0]:
@@ -29061,10 +29109,10 @@ class HostDiscord(HostChat):
                 self._session()
                 pause = 3
             except urllib.error.HTTPError as e:
-                self._note(f"Discord odrzucił połączenie ({e.code}).")
+                self._note(_Lf("Discord odrzucił połączenie ({0}).", e.code))
             except (OSError, ValueError) as e:
                 if "4004" in str(e):
-                    self._note("Discord nie przyjął tokenu bota. Skopiuj go jeszcze raz w Codo.")
+                    self._note(_L("Discord nie przyjął tokenu bota. Skopiuj go jeszcze raz w Codo."))
                     pause = 60
             if self.stop_flag:
                 break
@@ -29231,7 +29279,7 @@ class HostSlack(HostChat):
                 pause = 3
             except ValueError as e:
                 if str(e) in ("invalid_auth", "not_authed", "account_inactive", "token_revoked"):
-                    self._note("Slack nie przyjął tokenów aplikacji. Połącz Slacka jeszcze raz w Codo.")
+                    self._note(_L("Slack nie przyjął tokenów aplikacji. Połącz Slacka jeszcze raz w Codo."))
                     pause = 60
             except OSError:
                 pass
@@ -29362,13 +29410,13 @@ class HostWhatsApp(HostChat):
                 for m in j.get("wiadomosci") or []:
                     self._handle(m)
             except ApiError as e:
-                self._note("WhatsApp dla Codo jest jeszcze wyłączony w DomaAI." if e.status in (404, 503)
-                           else f"DomaAI odrzuciło skrzynkę WhatsApp ({e.status}).")
+                self._note(_L("WhatsApp dla Codo jest jeszcze wyłączony w DomaAI.") if e.status in (404, 503)
+                           else _Lf("DomaAI odrzuciło skrzynkę WhatsApp ({0}).", e.status))
                 time.sleep(60 if e.status in (401, 403, 404, 503) else pause)
                 pause = min(pause * 2, 60)
             except (OSError, ValueError) as e:
                 if "odparowane" in str(e):
-                    self._note("Urządzenie Codo na serwerze zostało odparowane od konta DomaAI.")
+                    self._note(_L("Urządzenie Codo na serwerze zostało odparowane od konta DomaAI."))
                     return
                 time.sleep(pause)
                 pause = min(pause * 2, 60)
@@ -29402,7 +29450,7 @@ class HostWhatsApp(HostChat):
                 r = self._api("/cli/roje/skrzynka/wyslij", {"tekst": part, "przyciski": send if i == len(parts) - 1 else []})
                 ok = ok and r.get("ok", True) is not False
                 if r.get("powod") == "okno_24h":
-                    self._note("WhatsApp pozwala odpisać tylko w ciągu 24 godzin od Twojej ostatniej wiadomości. Napisz coś do Codo.")
+                    self._note(_L("WhatsApp pozwala odpisać tylko w ciągu 24 godzin od Twojej ostatniej wiadomości. Napisz coś do Codo."))
             except (OSError, ValueError):
                 ok = False
         return ok
@@ -29459,8 +29507,8 @@ class HostSignal(HostChat):
             number = str(self.cfg.get("number") or "").strip()
             cli = self._cli()
             if not cli:
-                self._note("Nie ma signal-cli na serwerze. Zainstaluj signal-cli i zarejestruj numer: "
-                           f"signal-cli -a {number or '+48…'} register, potem signal-cli -a {number or '+48…'} verify KOD.")
+                self._note(_Lf("Nie ma signal-cli na serwerze. Zainstaluj signal-cli i zarejestruj numer: "
+                               "signal-cli -a {0} register, potem signal-cli -a {0} verify KOD.", number or "+48…"))
                 self._nap(60)
                 continue
             began = time.time()
@@ -29470,11 +29518,11 @@ class HostSignal(HostChat):
             if time.time() - began < 20:
                 low = err.lower()
                 if any(w in low for w in ("not registered", "unregistered", "no such account", "not found", "specified account does not exist")):
-                    self._note(f"Numer {number} nie jest zarejestrowany w signal-cli. Zarejestruj go: signal-cli -a {number} register, "
-                               f"potem signal-cli -a {number} verify KOD.")
+                    self._note(_Lf("Numer {0} nie jest zarejestrowany w signal-cli. Zarejestruj go: signal-cli -a {0} register, "
+                                   "potem signal-cli -a {0} verify KOD.", number))
                 else:
                     last = (err.strip().splitlines() or [""])[-1][:200]
-                    self._note("signal-cli nie wystartował" + (f": {last}" if last else ".") )
+                    self._note(_L("signal-cli nie wystartował") + (f": {last}" if last else ".") )
                 self._nap(60)
             else:
                 self._nap(5)
@@ -29697,9 +29745,9 @@ class HostEmail(HostChat):
                 if not self.problem and "nie potwierdza nadawcy" in (was or ""):
                     self.problem = was  # ostrzeżenie trzyma się, póki nie przyjdzie potwierdzony mail
             except imaplib.IMAP4.error:
-                self._note("Serwer poczty nie przyjął logowania IMAP. Sprawdź użytkownika i hasło (często potrzebne jest hasło do aplikacji).")
+                self._note(_L("Serwer poczty nie przyjął logowania IMAP. Sprawdź użytkownika i hasło (często potrzebne jest hasło do aplikacji)."))
             except (OSError, ValueError):
-                self._note(f"Nie mogę połączyć się z serwerem poczty {self.cfg.get('imap_host')}.")
+                self._note(_Lf("Nie mogę połączyć się z serwerem poczty {0}.", self.cfg.get("imap_host")))
             self._nap(float(self.cfg.get("interval") or 45))
 
     def poll(self, m) -> None:
@@ -29841,7 +29889,7 @@ class HostEmail(HostChat):
                     pass
             return True
         except (OSError, smtplib.SMTPException) as e:
-            self._note(f"Nie udało się wysłać maila przez {host} ({type(e).__name__}).")
+            self._note(_Lf("Nie udało się wysłać maila przez {0} ({1}).", host, type(e).__name__))
             return False
 
     def send(self, text: str, buttons: list | None = None) -> bool:
@@ -33803,7 +33851,7 @@ class AgentHost:
         self.serve_socket()
         self.start_telegram()
         self.restore()
-        print(f"codo host {VERSION}: agentów {len(self.order)}, gniazdo {_host_sock_path()}", flush=True)
+        print(f"codo host {VERSION}: " + _Lf("agentów {0}, gniazdo {1}", len(self.order), _host_sock_path()), flush=True)
         try:
             while not self.exit:
                 self.step()
@@ -33878,7 +33926,7 @@ def _host_attach() -> int:
     try:
         s = _host_connect()
     except (OSError, ValueError):
-        print(json.dumps({"ev": "down", "error": "Gospodarz agentów nie działa na tym serwerze."}), flush=True)
+        print(json.dumps({"ev": "down", "error": _L("Gospodarz agentów nie działa na tym serwerze.")}), flush=True)
         return 1
     s.sendall(b'{"cmd": "attach"}\n')
 
@@ -34150,13 +34198,13 @@ def _host_setup_chat(name: str, args: list) -> int:
         except OSError:
             pass
         _host_call({"cmd": "reload"}, timeout=10)
-        print("usunięto")
+        print(_L("usunięto"))
         return 0
     cfg = _host_load(f"{name}.json", {})
     if name == "signal":
         number = opt("--number") or opt("--numer") or str(cfg.get("number") or "")
         if not re.fullmatch(r"\+\d{6,16}", number):
-            print("Podaj numer bota w formacie międzynarodowym: codo host signal --number +48…")
+            print(_L("Podaj numer bota w formacie międzynarodowym: codo host signal --number +48…"))
             return 2
         if number != cfg.get("number"):
             cfg = {k: v for k, v in cfg.items() if k not in ("owner", "chat")}
@@ -34164,12 +34212,12 @@ def _host_setup_chat(name: str, args: list) -> int:
         for flag, key in (("--cli", "cli"), ("--config", "config")):
             if opt(flag):
                 cfg[key] = opt(flag)
-        where = f"na Signalu na numer {number}"
+        where = _Lf("na Signalu na numer {0}", number)
     else:
         imap, smtp = opt("--imap") or str(cfg.get("imap_host") or ""), opt("--smtp")
         user = opt("--user") or str(cfg.get("user") or "")
         if not imap or not user:
-            print("Podaj co najmniej: codo host email --imap HOST[:PORT] --smtp HOST[:PORT] --user LOGIN [--from ADRES] [--owner ADRES]")
+            print(_L("Podaj co najmniej: codo host email --imap HOST[:PORT] --smtp HOST[:PORT] --user LOGIN [--from ADRES] [--owner ADRES]"))
             return 2
         cfg["imap_host"], cfg["imap_port"] = hostport(imap, int(cfg.get("imap_port") or 993)) if opt("--imap") else (imap, int(cfg.get("imap_port") or 993))
         if smtp:
@@ -34184,24 +34232,24 @@ def _host_setup_chat(name: str, args: list) -> int:
         if not pw and not cfg.get("password"):
             if sys.stdin and sys.stdin.isatty():
                 import getpass
-                pw = getpass.getpass("Hasło do skrzynki (najlepiej hasło do aplikacji): ")
+                pw = getpass.getpass(_L("Hasło do skrzynki (najlepiej hasło do aplikacji): "))
             else:
                 pw = sys.stdin.read().strip()
         if pw:
             cfg["password"] = pw
         if not cfg.get("password"):
-            print("Brak hasła: podaj je w zmiennej CODO_EMAIL_PASSWORD albo na standardowym wejściu.")
+            print(_L("Brak hasła: podaj je w zmiennej CODO_EMAIL_PASSWORD albo na standardowym wejściu."))
             return 2
-        where = f"na adres {cfg['from'] or user}"
+        where = _Lf("na adres {0}", cfg["from"] or user)
     paired = bool(cfg.get("owner"))
     if not paired:
         cfg["code"] = f"{random.SystemRandom().randint(0, 999999):06d}"
     _host_save(f"{name}.json", cfg)
     _host_call({"cmd": "reload"}, timeout=10)
     if paired:
-        print(f"Zapisane. Właściciel: {cfg['owner']}.")
+        print(_Lf("Zapisane. Właściciel: {0}.", cfg["owner"]))
     else:
-        print(f"Zapisane. Wyślij {where} wiadomość z kodem {cfg['code']}, żeby połączyć się z agentami.")
+        print(_Lf("Zapisane. Wyślij {0} wiadomość z kodem {1}, żeby połączyć się z agentami.", where, cfg["code"]))
     return 0
 
 
@@ -34294,9 +34342,9 @@ def host_main(args: list) -> int:
         r = _host_call({"cmd": "state"})
         if "--json" in args or "--json" in sys.argv:   # główny parser zabiera --json z argumentów
             if not r and _host_czeka_na_konto():
-                print(json.dumps({"ok": False, "waiting": "account", "error": "czeka na konto DomaAI"}, ensure_ascii=False))
+                print(json.dumps({"ok": False, "waiting": "account", "error": _L("czeka na konto DomaAI")}, ensure_ascii=False))
                 return 3
-            print(json.dumps(r or {"ok": False, "error": "nie działa"}, ensure_ascii=False))
+            print(json.dumps(r or {"ok": False, "error": _L("nie działa")}, ensure_ascii=False))
             return 0 if r else 1
         if not r and _host_czeka_na_konto():
             print(_L("Gospodarz agentów działa i czeka na konto DomaAI. Zaloguj się na tym komputerze: codo login"))
@@ -34309,22 +34357,22 @@ def host_main(args: list) -> int:
         for n, c in (st.get("chats") or {}).items():
             label = c.get("title") or n.capitalize().replace("Whatsapp", "WhatsApp")
             if c.get("problem"):
-                label += f" (problem: {c['problem']})"
+                label += f" (problem: {_L(c['problem'])})"
             elif not c.get("paired"):
-                label += " (czeka na kod parowania)"
+                label += _L(" (czeka na kod parowania)")
             on.append(label)
-        print(f"codo host {st['version']} · komunikatory: {', '.join(on) if on else 'brak'}")
+        print(f"codo host {st['version']} · " + _Lf("komunikatory: {0}", ", ".join(on) if on else _L("brak")))
         calm = st.get("calm") or {}
         for a in st["agents"]:
-            stop = {"agent": " · praca w tle wstrzymana do jutra (dzienny limit agenta)",
-                    "all": " · praca w tle wstrzymana do jutra (wspólny dzienny limit)"}.get(a.get("stopped") or "", "")
+            stop = {"agent": _L(" · praca w tle wstrzymana do jutra (dzienny limit agenta)"),
+                    "all": _L(" · praca w tle wstrzymana do jutra (wspólny dzienny limit)")}.get(a.get("stopped") or "", "")
             print(f"  {a['name']}: {a['line']}{stop}")
         if (calm.get("quiet") or {}).get("until"):
-            print("  godziny ciszy: zgłoszenia z pracy w tle czekają na ich koniec")
+            print(_L("  godziny ciszy: zgłoszenia z pracy w tle czekają na ich koniec"))
         return 0
     if sub == "send" and len(args) >= 3:
         r = _host_call({"cmd": "send", "agent": args[1], "text": " ".join(args[2:])})
-        print(json.dumps(r or {"ok": False, "error": "nie działa"}, ensure_ascii=False))
+        print(json.dumps(r or {"ok": False, "error": _L("nie działa")}, ensure_ascii=False))
         return 0 if r and r.get("ok") else 1
     if sub in ("reload", "stop"):
         r = _host_call({"cmd": sub, **({"agent": args[1]} if sub == "stop" and len(args) > 1 else {})})
@@ -37989,8 +38037,16 @@ def _open_app_window(url: str) -> bool:
         return False
     try:
         flags = 0x08000000 if IS_WIN else 0   # CREATE_NO_WINDOW
-        subprocess.Popen(_app_window_cmd(exe, url), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, creationflags=flags, start_new_session=not IS_WIN)
+        p = subprocess.Popen(_app_window_cmd(exe, url), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, creationflags=flags, start_new_session=not IS_WIN)
+        if not IS_WIN:
+            # Chrome jako root (kontener) albo bez działającego ekranu kończy się od razu błędem i okna nie ma.
+            # Kod 0 = okno przejęła przeglądarka, która już działa.
+            try:
+                if p.wait(2) != 0:
+                    return False
+            except subprocess.TimeoutExpired:
+                pass
         return True
     except OSError:
         return False
@@ -38039,9 +38095,12 @@ def codo_ui(args: list, model: str | None) -> int:
     port_ref = [port]
     bridge = _UiBridge(str(Path(__file__).resolve()), model)
     tabs = _UiTabs(bridge)
-    state = {"server": None, "restart": None}
+    state = {"server": None, "restart": None, "why": "", "seen": False}
 
-    def quit_all() -> None:
+    def quit_all(why: str = "") -> None:
+        if not state["why"]:      # liczy się pierwszy powód; tabs.stop() niżej czyści karty
+            state["why"] = why
+            state["seen"] = any(b.ever for b in tabs.all())
         tabs.stop()
         bridge.stop()
         srv = state["server"]
@@ -38051,7 +38110,8 @@ def codo_ui(args: list, model: str | None) -> int:
     server = None
     for attempt in range(40 if restarted else 1):   # stary proces właśnie zwalnia port
         try:
-            server = _http_server(("127.0.0.1", port), _ui_handler(bridge, token, port_ref, quit_all, tabs))
+            server = _http_server(("127.0.0.1", port), _ui_handler(
+                bridge, token, port_ref, lambda: quit_all(_L("zamknięte w oknie")), tabs))
             break
         except OSError as exc:
             if attempt + 1 >= (40 if restarted else 1):
@@ -38080,9 +38140,14 @@ def codo_ui(args: list, model: str | None) -> int:
                     and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")))
         if headless:
             print(dim(_L("  Brak ekranu graficznego: otwórz adres w przeglądarce na tym komputerze.")), flush=True)
-        elif as_tab or not _open_app_window(url):
-            import webbrowser
-            threading.Thread(target=lambda: webbrowser.open(url), daemon=True).start()
+        else:
+            def open_browser() -> None:
+                import webbrowser
+                if not as_tab and _open_app_window(url):
+                    return
+                if not webbrowser.open(url):
+                    print(dim(_L("  Przeglądarka się nie otworzyła. Otwórz ten adres sam w przeglądarce na tym komputerze.")), flush=True)
+            threading.Thread(target=open_browser, daemon=True).start()
 
     grace = 45.0
     try:
@@ -38094,7 +38159,7 @@ def codo_ui(args: list, model: str | None) -> int:
         while not bridge.closing:
             _time.sleep(0.5)
             if tabs.idle_for() > grace:
-                quit_all()
+                quit_all(_Lf("karta przeglądarki rozłączona od {0} s", f"{grace:g}"))
                 return
 
     threading.Thread(target=watchdog, daemon=True).start()
@@ -38167,12 +38232,20 @@ def codo_ui(args: list, model: str | None) -> int:
     threading.Thread(target=updater, daemon=True).start()
     import signal
 
-    def on_signal(*_a) -> None:
-        threading.Thread(target=quit_all, daemon=True).start()
+    def on_signal(num, _frame=None) -> None:
+        try:
+            name = signal.Signals(num).name
+        except ValueError:
+            name = str(num)
+        why = (_L("terminal albo powłoka, z której ruszyło Codo, zakończyły się (SIGHUP)") if name == "SIGHUP"
+               else _Lf("proces dostał sygnał {0}", name))
+        threading.Thread(target=quit_all, args=(why,), daemon=True).start()
     for name in ("SIGTERM", "SIGHUP", "SIGBREAK"):
         sig = getattr(signal, name, None)
         if sig is not None:
             try:
+                if name == "SIGHUP" and signal.getsignal(sig) == signal.SIG_IGN:
+                    continue      # nohup codo ui &: okno ma przeżyć zamknięcie terminala
                 signal.signal(sig, on_signal)
             except (ValueError, OSError):
                 pass
@@ -38200,7 +38273,13 @@ def codo_ui(args: list, model: str | None) -> int:
             return 0
         except OSError:
             pass  # nosec B110 — nowa wersja ruszy przy następnym uruchomieniu
-    print(dim(_L("  Codo w przeglądarce zamknięte.")), flush=True)
+    try:
+        print(dim(_Lf("  Codo w przeglądarce zamknięte: {0}.", state["why"]) if state["why"]
+                  else _L("  Codo w przeglądarce zamknięte.")), flush=True)
+        if state["why"] and not state["seen"] and not IS_WIN:
+            print(dim(_L("  Żadna przeglądarka nie zdążyła się połączyć. Zostaw to polecenie włączone albo uruchom je w tle: nohup codo ui &")), flush=True)
+    except OSError:
+        pass  # nosec B110 — terminal już nie istnieje (SIGHUP)
     return 0
 
 
@@ -63001,6 +63080,241 @@ _EN.update({
     "  🎬 obejrzany: {0}": "  🎬 watched: {0}",
     " ({0} kr)": " ({0} cr)",
 })
+
+_EN.update({   # 0.39.4: powód zamknięcia okna, codo host i komunikatory
+    "Ten bot jest już podłączony gdzie indziej (webhook albo inny program). Zrób osobnego bota dla Codo w @BotFather.":
+        "This bot is already connected somewhere else (a webhook or another program). Create a separate bot for Codo in @BotFather.",
+    "Telegram odrzucił połączenie ({0}).":
+        "Telegram refused the connection ({0}).",
+    "DomaAI nie przyjmuje urządzenia Codo z tego serwera (odparowane albo wylogowane). Telegram przez wspólnego bota jest tu wyłączony, agenci pracują dalej. Zaloguj się w Codo na Macu i przenieś agentów na serwer jeszcze raz.":
+        "DomaAI does not accept the Codo device on this server (unpaired or signed out). Telegram through the shared bot is off here, the agents keep working. Sign in to Codo on your Mac and move the agents to the server again.",
+    "Telegram przez wspólnego bota jest wyłączony w DomaAI.":
+        "Telegram through the shared bot is turned off in DomaAI.",
+    "Skrzynkę Telegrama czyta teraz {0}. Tutaj Telegram przez wspólnego bota jest wyłączony, agenci pracują dalej.":
+        "The Telegram inbox is now read by {0}. Telegram through the shared bot is off here, the agents keep working.",
+    "inne urządzenie":
+        "another device",
+    "Telegram nie przyjął wiadomości ({0}).":
+        "Telegram did not accept the message ({0}).",
+    "Czat na Telegramie nie jest już połączony z kontem (odłączony albo bot zablokowany). Połącz go ponownie w Codo na Macu.":
+        "The Telegram chat is no longer connected to the account (disconnected, or the bot is blocked). Connect it again in Codo on your Mac.",
+    "Discord odrzucił połączenie ({0}).":
+        "Discord refused the connection ({0}).",
+    "Discord nie przyjął tokenu bota. Skopiuj go jeszcze raz w Codo.":
+        "Discord did not accept the bot token. Copy it again in Codo.",
+    "Slack nie przyjął tokenów aplikacji. Połącz Slacka jeszcze raz w Codo.":
+        "Slack did not accept the app tokens. Connect Slack again in Codo.",
+    "WhatsApp dla Codo jest jeszcze wyłączony w DomaAI.":
+        "WhatsApp for Codo is still turned off in DomaAI.",
+    "DomaAI odrzuciło skrzynkę WhatsApp ({0}).":
+        "DomaAI refused the WhatsApp inbox ({0}).",
+    "Urządzenie Codo na serwerze zostało odparowane od konta DomaAI.":
+        "The Codo device on this server was unpaired from the DomaAI account.",
+    "WhatsApp pozwala odpisać tylko w ciągu 24 godzin od Twojej ostatniej wiadomości. Napisz coś do Codo.":
+        "WhatsApp only allows replies within 24 hours of your last message. Send Codo a message.",
+    "Nie ma signal-cli na serwerze. Zainstaluj signal-cli i zarejestruj numer: signal-cli -a {0} register, potem signal-cli -a {0} verify KOD.":
+        "signal-cli is not on this server. Install signal-cli and register the number: signal-cli -a {0} register, then signal-cli -a {0} verify CODE.",
+    "Numer {0} nie jest zarejestrowany w signal-cli. Zarejestruj go: signal-cli -a {0} register, potem signal-cli -a {0} verify KOD.":
+        "{0} is not registered in signal-cli. Register it: signal-cli -a {0} register, then signal-cli -a {0} verify CODE.",
+    "signal-cli nie wystartował":
+        "signal-cli did not start",
+    "Serwer poczty nie przyjął logowania IMAP. Sprawdź użytkownika i hasło (często potrzebne jest hasło do aplikacji).":
+        "The mail server did not accept the IMAP sign-in. Check the user name and password (an app password is often required).",
+    "Nie mogę połączyć się z serwerem poczty {0}.":
+        "Cannot connect to the mail server {0}.",
+    "Nie udało się wysłać maila przez {0} ({1}).":
+        "Could not send the email through {0} ({1}).",
+    "Gospodarz agentów nie działa na tym serwerze.":
+        "The agent host is not running on this server.",
+    "usunięto":
+        "removed",
+    "Podaj numer bota w formacie międzynarodowym: codo host signal --number +48…":
+        "Give the bot number in international format: codo host signal --number +48…",
+    "na Signalu na numer {0}":
+        "on Signal to {0}",
+    "na adres {0}":
+        "to {0}",
+    "Podaj co najmniej: codo host email --imap HOST[:PORT] --smtp HOST[:PORT] --user LOGIN [--from ADRES] [--owner ADRES]":
+        "Give at least: codo host email --imap HOST[:PORT] --smtp HOST[:PORT] --user LOGIN [--from ADDRESS] [--owner ADDRESS]",
+    "Hasło do skrzynki (najlepiej hasło do aplikacji): ":
+        "Mailbox password (an app password is best): ",
+    "Brak hasła: podaj je w zmiennej CODO_EMAIL_PASSWORD albo na standardowym wejściu.":
+        "No password: set CODO_EMAIL_PASSWORD or pass it on standard input.",
+    "Zapisane. Właściciel: {0}.":
+        "Saved. Owner: {0}.",
+    "Zapisane. Wyślij {0} wiadomość z kodem {1}, żeby połączyć się z agentami.":
+        "Saved. Send a message {0} with the code {1} to connect to the agents.",
+    "czeka na konto DomaAI":
+        "waiting for a DomaAI account",
+    "nie działa":
+        "not running",
+    " (czeka na kod parowania)":
+        " (waiting for the pairing code)",
+    "komunikatory: {0}":
+        "chat apps: {0}",
+    "brak":
+        "none",
+    " · praca w tle wstrzymana do jutra (dzienny limit agenta)":
+        " · background work paused until tomorrow (the agent's daily limit)",
+    " · praca w tle wstrzymana do jutra (wspólny dzienny limit)":
+        " · background work paused until tomorrow (the shared daily limit)",
+    "  godziny ciszy: zgłoszenia z pracy w tle czekają na ich koniec":
+        "  quiet hours: updates from background work wait until they end",
+    "agentów {0}, gniazdo {1}":
+        "agents {0}, socket {1}",
+    "zamknięte w oknie":
+        "closed from the window",
+    "karta przeglądarki rozłączona od {0} s":
+        "the browser tab has been disconnected for {0} s",
+    "terminal albo powłoka, z której ruszyło Codo, zakończyły się (SIGHUP)":
+        "the terminal or shell that started Codo has ended (SIGHUP)",
+    "proces dostał sygnał {0}":
+        "the process received {0}",
+    "  Codo w przeglądarce zamknięte: {0}.":
+        "  Codo in the browser closed: {0}.",
+    "  Żadna przeglądarka nie zdążyła się połączyć. Zostaw to polecenie włączone albo uruchom je w tle: nohup codo ui &":
+        "  No browser had connected yet. Keep this command running, or start it in the background: nohup codo ui &",
+    "  Przeglądarka się nie otworzyła. Otwórz ten adres sam w przeglądarce na tym komputerze.":
+        "  The browser did not open. Open the address above in a browser on this computer.",
+    "Zatrzymano po {0} · {1}":
+        "Stopped after {0} · {1}",
+})
+
+# Stałe wyniki narzędzi po angielsku, tylko na ekran (_wynik_na_ekran).
+_EN_WYNIK = {
+    "Brak umiejętności. Własną zapiszesz narzędziem skill_save.":
+        "No skills. Save your own with skill_save.",
+    "BŁĄD: plik poza folderem umiejętności.":
+        "ERROR: the file is outside the skill folder.",
+    "BŁĄD: podaj nazwę umiejętności (litery, cyfry, myślniki), np. wdrozenie-staging.":
+        "ERROR: give a skill name (letters, digits, hyphens), e.g. deploy-staging.",
+    "BŁĄD: treść umiejętności nie może zawierać znaków binarnych.":
+        "ERROR: a skill cannot contain binary characters.",
+    "BŁĄD: treść jest za krótka. Opisz kroki, komendy, pułapki i sposób sprawdzenia wyniku.":
+        "ERROR: the text is too short. Describe the steps, commands, pitfalls and how to check the result.",
+    "BŁĄD: podaj description: jedno zdanie, kiedy użyć tej umiejętności.":
+        "ERROR: give a description: one sentence on when to use this skill.",
+    "ODRZUCONE przez użytkownika: nie zapisano umiejętności globalnej. Możesz zapisać ją w projekcie.":
+        "Declined by you: the global skill was not saved. It can be saved in the project.",
+    "(brak edytowalnych plików)":
+        "(no editable files)",
+    "BŁĄD: plik nie istnieje.":
+        "ERROR: the file does not exist.",
+    "write_text: brak zmian (treść identyczna).":
+        "write_text: no changes (identical content).",
+    "write_page: brak zmian (treść identyczna).":
+        "write_page: no changes (identical content).",
+    "BŁĄD: podaj adres http(s) swojej strony.":
+        "ERROR: give the http(s) address of your site.",
+    "BŁĄD pobierania: serwer nie odpowiedział (sprawdź adres/HTTPS).":
+        "Download ERROR: the server did not answer (check the address/HTTPS).",
+    "BŁĄD: pusty plik.":
+        "ERROR: empty file.",
+    "git niedostępny na serwerze — podgląd rób przez dry_run na edycjach.":
+        "git is not available; preview edits with dry_run.",
+    "To nie jest repozytorium git. Podgląd pojedynczej zmiany: wywołaj edycję z dry_run=true. (Opcjonalnie `git init` przez run_command.)":
+        "This is not a git repository. To preview one change, run the edit with dry_run=true. (Or `git init` with run_command.)",
+    "(brak niezapisanych zmian w repo)":
+        "(no uncommitted changes in the repo)",
+    "(brak kopii — jeszcze nic nie edytowano przez agenta)":
+        "(no backups, the agent has not edited anything yet)",
+    "(brak kopii dla tej ścieżki)":
+        "(no backups for this path)",
+    "BŁĄD: nie wykryto testów (brak pytest/tests/ ani package.json scripts.test). Mogę je napisać — zapytaj usera.":
+        "ERROR: no tests found (no pytest/tests/ and no scripts.test in package.json).",
+    "ODRZUCONE przez użytkownika — nie uruchamiam testów.":
+        "Declined by you: tests were not run.",
+    "BŁĄD: brak formatera (ruff/black/prettier). Zaproponuj instalację przez install.":
+        "ERROR: no formatter found (ruff/black/prettier).",
+    "ODRZUCONE przez użytkownika — nie formatuję.":
+        "Declined by you: nothing was formatted.",
+    "Sformatowano.":
+        "Formatted.",
+    "BŁĄD: puste pole code.":
+        "ERROR: the code field is empty.",
+    "BŁĄD: language musi być python|node|bash|powershell.":
+        "ERROR: language must be python|node|bash|powershell.",
+    "ODRZUCONE przez użytkownika.":
+        "Declined by you.",
+    "BŁĄD: http_request działa tylko na localhost (test własnej aplikacji).":
+        "ERROR: http_request only works on localhost (to test your own app).",
+    "Podgląd zatrzymany.":
+        "Preview stopped.",
+    "Podgląd nie jest uruchomiony (preview_action=start).":
+        "The preview is not running (preview_action=start).",
+    "BŁĄD: plik za duży do edycji panelem (>600k znaków).":
+        "ERROR: the file is too large to edit in the panel (over 600k characters).",
+    "BŁĄD: plik nie istnieje (panel edytuje istniejące strony).":
+        "ERROR: the file does not exist (the panel edits existing pages).",
+    "BŁĄD: brak content (pełna treść pliku).":
+        "ERROR: content is missing (the full file text).",
+    "BŁĄD: pusty old_string. Do dopisania na końcu albo w miejscu użyj insert_lines, do nowego pliku write_file.":
+        "ERROR: old_string is empty. Use insert_lines to add text, write_file for a new file.",
+    "BŁĄD: old_string i new_string są identyczne; nic do zmiany.":
+        "ERROR: old_string and new_string are identical, nothing to change.",
+    "BŁĄD: PDF nie jest edytowalny przez office_edit; zmień dokument źródłowy albo użyj run_code (pypdf).":
+        "ERROR: office_edit cannot edit a PDF; change the source document or use run_code (pypdf).",
+    "BŁĄD: podaj path albo paths.":
+        "ERROR: give path or paths.",
+    "(brak trafień)":
+        "(no matches)",
+    "BŁĄD: podaj path.":
+        "ERROR: give path.",
+    "BŁĄD: podaj dest.":
+        "ERROR: give dest.",
+    "BŁĄD: nie operuję na całym katalogu roboczym ani na folderze, który go zawiera.":
+        "ERROR: Codo does not move or delete the whole working folder or a folder that contains it.",
+    "BŁĄD: .doma to kopie zapasowe i kosz Codo; nie ruszam ich narzędziem file_op.":
+        "ERROR: .doma holds Codo's backups and trash; file_op does not touch it.",
+    "BŁĄD: nie da się przenieść ani skopiować folderu do jego własnego wnętrza.":
+        "ERROR: a folder cannot be moved or copied into itself.",
+    "ODRZUCONE przez użytkownika — nie usuwam.":
+        "Declined by you: nothing was deleted.",
+    "Brak zdjęć na wolnej licencji dla tego hasła. Spróbuj prościej i po angielsku (2–3 słowa).":
+        "No freely licensed photos for this phrase. Try something simpler (2–3 words).",
+    "BŁĄD: podaj pełny adres http(s)://":
+        "ERROR: give the full http(s):// address",
+    "(brak procesów w tle)":
+        "(no background processes)",
+    "ODRZUCONE przez użytkownika — zaproponuj inne podejście albo zapytaj.":
+        "Declined by you.",
+    "BŁĄD: podaj name (nazwa aplikacji, np. blender).":
+        "ERROR: give name (the app name, e.g. blender).",
+    "BŁĄD: znalazłem skrót .desktop, ale brak `gio` do uruchomienia. Użyj run_command z binarką aplikacji.":
+        "ERROR: found the .desktop shortcut, but `gio` is missing to start it. Run the app's binary with run_command.",
+    "BŁĄD: puste pole code (python z bpy).":
+        "ERROR: the code field is empty (python with bpy).",
+    "BŁĄD: Blender nie odpowiedział w 60s (ciężka operacja?).":
+        "ERROR: Blender did not answer within 60 s (a heavy operation?).",
+    "OK (wykonane w Blenderze, bez wyjścia)":
+        "OK (done in Blender, no output)",
+    "BŁĄD: nie wykryto menedżera zależności (brak requirements.txt / package.json). Podaj manager=pip|npm albo utwórz plik zależności.":
+        "ERROR: no package manager found (no requirements.txt / package.json). Give manager=pip|npm or create a dependency file.",
+    "ODRZUCONE przez użytkownika — nie instaluję.":
+        "Declined by you: nothing was installed.",
+    "BŁĄD: instalacja przekroczyła 600s.":
+        "ERROR: the installation took more than 600 s.",
+    "(brak logów — aplikacja jeszcze nie startowała)":
+        "(no logs, the app has not started yet)",
+    "BŁĄD: podaj command startu, np. '.venv/bin/python app.py'.":
+        "ERROR: give the start command, e.g. '.venv/bin/python app.py'.",
+    "ODRZUCONE przez użytkownika — nie uruchamiam.":
+        "Declined by you: not started.",
+    "BŁĄD: nie znalazłem pliku HTML do podglądu — podaj path (np. index.html).":
+        "ERROR: no HTML file to preview; give path (e.g. index.html).",
+    "BŁĄD: brak planu — najpierw plan_write.":
+        "ERROR: there is no plan yet; use plan_write first.",
+    "(brak planu)":
+        "(no plan)",
+    "ODRZUCONE: to narzędzie jest wyłączone przez użytkownika w ustawieniach Codo. Nie próbuj go obchodzić.":
+        "DECLINED: this tool is turned off in Codo settings.",
+    "ODRZUCONE przez użytkownika: bez zmian w plikach. Zapytaj, co zrobić inaczej.":
+        "Declined by you: no files were changed.",
+    "ODRZUCONE: aktywny tryb tylko do odczytu; zmień tryb /mode.":
+        "DECLINED: read-only mode is on; change it with /mode.",
+    "Brak nowych wiadomości.":
+        "No new messages.",
+}
 
 
 if __name__ == "__main__":
