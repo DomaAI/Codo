@@ -49,7 +49,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.39.1"
+VERSION = "0.39.3"
 APP_NAME = "Codo"
 PROJECT_NOTES = "Codo.md"        # pamięć projektu; DOMAAI.md czytany dla zgodności
 DEFAULT_API_URL = "https://bymadd.pl"
@@ -600,13 +600,19 @@ def _http(method: str, path: str, *, token: str | None = None,
         _time.sleep(wait)
 
 
+def _naglowki_jezyka() -> dict:
+    """Język Codo dla serwera. Bez niego Lopus zakładał polski i tak pisał statusy, plan i odpowiedzi."""
+    v = os.environ.get("CODO_LANG", "").strip().replace("_", "-") if _reply_lang_name() else ui_lang()
+    return {"Accept-Language": v} if re.fullmatch(r"[A-Za-z]{2}(-[A-Za-z]{2,4})?", v or "") else {}
+
+
 def _http_once(method: str, path: str, *, token: str | None = None,
                json_body: dict | None = None, form: dict | None = None,
                timeout: int = 240, raw: tuple | None = None) -> dict:
     """raw = (bajty, Content-Type), np. multipart z _host_multipart (film do /cli/wideo/opisz)."""
     url = f"{API_URL}{path}"
     # X-Codo: maile z kodami i powitaniem idą z marką Codo, nie DomaAI.
-    headers = {"User-Agent": f"doma-cli/{VERSION}", "X-Codo": VERSION}
+    headers = {"User-Agent": f"doma-cli/{VERSION}", "X-Codo": VERSION, **_naglowki_jezyka()}
     data = None
     if json_body is not None:
         data = json.dumps(json_body).encode()
@@ -2746,6 +2752,24 @@ def _self_path() -> str:
 
 # Pojedynczy plik (PyInstaller: codo-windows-x64.exe, codo-linux-x64…): sys.executable to sam Codo, nie Python.
 FROZEN = bool(getattr(sys, "frozen", False))
+
+
+def _przywroc_sciezki_bibliotek(env, frozen: bool | None = None) -> None:
+    """Pojedynczy plik (PyInstaller) dopisuje swój katalog _MEI… do LD_LIBRARY_PATH, a pierwotną wartość odkłada
+    w LD_LIBRARY_PATH_ORIG. Programy uruchamiane przez Codo (python, ffprobe, git, przeglądarka) ładowały wtedy
+    biblioteki Codo zamiast systemowych (recenzja 30.12.2026: padał ssl w Pythonie i ffprobe). Samo Codo ma już
+    swoje biblioteki: system czyta tę zmienną tylko przy starcie procesu."""
+    if not (FROZEN if frozen is None else frozen) or os.name == "nt":
+        return
+    for name in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "LIBPATH"):
+        orig = env.pop(name + "_ORIG", None)
+        if orig:
+            env[name] = orig
+        elif "_MEI" in env.get(name, ""):
+            env.pop(name, None)
+
+
+_przywroc_sciezki_bibliotek(os.environ)
 
 
 def _self_cmd(script: str | None = None) -> list:
@@ -11928,6 +11952,30 @@ def run_tool(name: str, args: dict, auto_yes: bool) -> str:
     return result
 
 
+_ZMIENIA_PLIKI = {"write_file", "edit_file", "multi_edit", "replace_lines", "insert_lines", "office_edit",
+                  "write_text", "write_page", "scaffold", "restore", "upload_image", "file_op"}
+
+
+def _zgoda_na_zmiane(name: str, args: dict, auto_yes: bool) -> str:
+    """Tryb manual obiecuje pytanie przed komendami i zmianami, a o pliki w projekcie Codo nie pytało (recenzja
+    30.12.2026). Pyta raz: „nie pytaj więcej” zapamiętuje zgodę na zmiany plików w tym folderze.
+    Usuwanie i pliki poza projektem mają własne pytania. Bez terminala (codo -p, tło) zostaje jak było.
+    Zwraca "" (wolno) albo wynik odmowy dla modelu."""
+    if auto_yes or name not in _ZMIENIA_PLIKI or args.get("dry_run") or SESSION.get("tryb_auto"):
+        return ""
+    if name == "file_op" and str(args.get("action") or "").lower() == "delete":
+        return ""
+    if _APP["out"] is None and (SESSION.get("noninteractive") or not _can_ask_outside()):
+        return ""
+    what = str(args.get("path") or args.get("name") or args.get("template") or "")
+    if args.get("dest"):
+        what += " → " + str(args["dest"])
+    if confirm_action(_L("Zmienić pliki w tym folderze?"), (_TOOL_VERBS.get(name, name) + " " + what).strip(),
+                      ["edits"], reason=args.get("reason") or _L("Agent chce zapisać zmiany w projekcie.")):
+        return ""
+    return "ODRZUCONE przez użytkownika: bez zmian w plikach. Zapytaj, co zrobić inaczej."
+
+
 def _clip_middle(text: str, cap: int) -> str:
     """Długi wynik: początek i KONIEC (błędy testów, podsumowania i stopka „dalej: offset=…” są na końcu).
     Do 0.28.0 zostawał tylko początek, więc model nie widział, czym skończyła się komenda."""
@@ -12821,7 +12869,8 @@ def _agent_turn(creds: dict, messages: list, model: str | None, auto_yes: bool,
                     result = (early.get(tc_id) or run_tool(name, args, False) if name in allowed else
                               "ODRZUCONE: aktywny tryb tylko do odczytu; zmień tryb /mode.")
                 else:
-                    result = early.get(tc_id) or run_tool(name, args, auto_yes or authorized)
+                    result = (early.get(tc_id) or _zgoda_na_zmiane(name, args, auto_yes)
+                              or run_tool(name, args, auto_yes or authorized))
                 shown_full = result
                 if name == "render" and not result.startswith(("BŁĄD", "ODRZUCONE")) and len(result) > 4000:
                     # Pełny HTML z wklejonymi zasobami idzie tylko do podglądu; modelowi wystarczy potwierdzenie
@@ -13832,7 +13881,7 @@ class _LopusBridge:
         LIVE.tool_begin(header, _tool_icon(name), _tool_detail(name, args))
         seq_before = _EDIT_SEQ[0]
         result = ("ODRZUCONE: tryb tylko do odczytu" if self.mode == "read" and name not in _READ_ONLY_TOOLS
-                  else run_tool(name, args, self.auto_yes))
+                  else _zgoda_na_zmiane(name, args, self.auto_yes) or run_tool(name, args, self.auto_yes))
         api_call(self.creds, "/cli/daemon/result", {"job_id": job["id"], "ok": not result.startswith(("BŁĄD", "ODRZUCONE")), "result": result})
         new_edits = [e for e in EDIT_LOG if e["seq"] > seq_before]
         failed = result.startswith(("BŁĄD", "ODRZUCONE"))
@@ -13916,7 +13965,7 @@ def lopus_turn(creds, messages, model, auto_yes, mode, mozg=None):
             token = device_access_token() or (creds or {}).get("access_token")
             for attempt in range(2):
                 request = urllib.request.Request(API_URL + "/cli/lopus/stream", data=json.dumps(payload).encode(),
-                    headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json", "Accept": "text/event-stream", "User-Agent": f"doma-cli/{VERSION}", **firma_headers()}, method="POST")
+                    headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json", "Accept": "text/event-stream", "User-Agent": f"doma-cli/{VERSION}", **_naglowki_jezyka(), **firma_headers()}, method="POST")
                 try:
                     response = urllib.request.urlopen(request, context=_ssl_ctx(), timeout=120)
                     break
@@ -62592,6 +62641,8 @@ _EN.update({
     "Tryb zgód: ": "Approval mode: ",
     "auto (bez pytań)": "auto (no questions)",
     "manual (pyta o zgodę)": "manual (asks for approval)",
+    "Zmienić pliki w tym folderze?": "Change files in this folder?",
+    "Agent chce zapisać zmiany w projekcie.": "The agent wants to save changes in the project.",
     "  Zmiana: codo mode auto | codo mode manual (w sesji: /auto, /manual, shift+tab)": "  Change: codo mode auto | codo mode manual (in a session: /auto, /manual, shift+tab)",
     "✗ Użyj: codo mode auto albo codo mode manual": "✗ Use: codo mode auto or codo mode manual",
     "Tryb auto: Codo nie pyta o zgodę na komendy, instalacje i zmiany.": "Auto mode: Codo does not ask before commands, installs and changes.",

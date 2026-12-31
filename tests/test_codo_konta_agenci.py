@@ -379,6 +379,19 @@ class CodoKontaAgenciTests(unittest.TestCase):
         self.assertEqual(argv[argv.index("resume") + 1], "th-9")
         self.assertLess(argv.index("-s"), argv.index("resume"))   # codex odrzuca -s po resume
 
+    def test_codex_warnings_do_not_fail_a_finished_turn(self):
+        run = cli._AgentRun("codex", quiet=True)
+        run.feed({"type": "error", "message": "Reconnecting... 1/5 (rate limit)"})
+        run.feed({"type": "item.completed", "item": {"id": "e", "type": "error", "message": "Model metadata not found."}})
+        run.feed({"type": "item.completed", "item": {"id": "m", "type": "agent_message", "text": "Gotowe."}})
+        self.assertTrue(run.limit)
+        run.feed({"type": "turn.completed", "usage": {}})
+        self.assertEqual((run.errors, run.limit, run.texts), ([], False, ["Gotowe."]))
+        self.assertEqual(len(run.notes), 2)
+        bad = cli._AgentRun("codex", quiet=True)
+        bad.feed({"type": "turn.failed", "error": {"message": "You've hit your usage limit."}})
+        self.assertTrue(bad.limit and bad.errors)
+
     def test_lost_session_restarts_with_context(self):
         cli.SESSION["agent_sid"] = {"claude": "stara"}
         os.environ["FAKE_MODE"] = "nosession"
@@ -510,6 +523,26 @@ class CodoAppServerTests(unittest.TestCase):
         self.assertTrue(events[-1]["convo_id"])
         self.assertEqual((self.proj / "app.py").read_text(encoding="utf-8"), "x = 2\n")
         self.assertNotIn("Traceback", err)
+
+    def test_clear_starts_a_new_agent_session(self):
+        # 29.12.2026: nowy plik w Biurze (clear) wznawiał sesję agenta z poprzedniego pliku
+        import subprocess
+        script = str(Path(os.environ.get("CODO_FILE") or Path(__file__).resolve().parents[1] / "static/cli/doma"))
+        p = subprocess.Popen([sys.executable, script, "app-server"], cwd=self.proj, env=self.env, text=True,
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
+        for text in ("pierwszy", "drugi"):
+            p.stdin.write(json.dumps({"type": "send", "text": text}) + "\n")
+            p.stdin.flush()
+            for line in p.stdout:
+                if json.loads(line)["type"] == "turn_end":
+                    break
+            p.stdin.write(json.dumps({"type": "clear"}) + "\n")
+            p.stdin.flush()
+        zakoncz(p)
+        calls = [json.loads(x) for x in Path(self.env["FAKE_LOG"]).read_text(encoding="utf-8").splitlines()]
+        turns = [c["argv"] for c in calls if "-p" in c["argv"]]
+        self.assertEqual(len(turns), 2)
+        self.assertFalse(any("--resume" in t for t in turns))
 
     def test_ask_waits_for_answer_from_app(self):
         buf = io.StringIO()
