@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.39.4
+
+- **`codo ui` says why it closed.** The last line now gives the reason: the tab was closed, the shell that started it ended (SIGHUP), or the process received another signal. If no browser had connected yet, it also tells you how to keep Codo running.
+- **`nohup codo ui &` keeps running** after you close the terminal. Until now it stopped together with the shell.
+- **You know when the browser did not open** (Linux). Chrome quits at once when it runs as root, for example in a container. Codo now notices, tries the default browser and asks you to open the address yourself if that fails too.
+- **The project check shows the real JavaScript error**, with its line. It used to show the version of Node instead.
+- **More English in English.** Results of the project check and tests, common tool errors, `codo host` and the problems reported by Telegram, Discord, Slack, WhatsApp, Signal and email no longer appear in Polish.
+
 ## 0.39.3
 
 - **Manual mode asks before it changes files.** Codo promised to ask about commands and changes, but wrote files in the project without a question. It now asks once, with "don't ask again in this folder". Auto mode and `codo -p` work as before.
