@@ -65,6 +65,16 @@ class PrawaPlikow(unittest.TestCase):
             q = self.d / "cfg" / "hive.json"
             cli._atomic_write(q, b"{}")
             self.assertEqual(self.mode(q), 0o600)
+            # folder ustawień jako dowiązanie i folder o podobnej nazwie
+            (self.d / "link").symlink_to(self.d / "cfg")
+            with patch.object(cli, "CONFIG_DIR", self.d / "link"):
+                for base in ("link", "cfg"):
+                    z = self.d / base / f"{base}.json"
+                    cli._atomic_write(z, b"{}")
+                    self.assertEqual(self.mode(z), 0o600)
+            o = self.d / "cfg-inne" / "a.txt"
+            cli._atomic_write(o, b"x")
+            self.assertEqual(self.mode(o), 0o644)
 
 
 class TuraLopusa(unittest.TestCase):

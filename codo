@@ -6172,11 +6172,10 @@ os.umask(_UMASK)
 def _new_file_mode(path: Path) -> int:
     """Prawa nowego pliku: w projekcie zwykłe (umask użytkownika, zwykle 0644), w folderze ustawień Codo 0600.
     Do 0.39.4 każdy nowy plik zostawał z 0600 pliku tymczasowego (recenzja 31.12.2026)."""
-    try:
-        if CONFIG_DIR.resolve() in Path(path).resolve().parents:
+    target = os.path.normcase(os.path.abspath(str(path)))
+    for base in (os.path.abspath(str(CONFIG_DIR)), os.path.realpath(str(CONFIG_DIR))):   # folder ustawień bywa dowiązaniem
+        if target.startswith(os.path.normcase(base).rstrip(os.sep) + os.sep):
             return 0o600
-    except (OSError, RuntimeError):
-        pass  # nosec B110 - ścieżki nie da się rozwinąć: zwykły plik projektu
     return 0o666 & ~_UMASK
 
 
@@ -6217,10 +6216,9 @@ def _atomic_write(path: Path, data: bytes) -> None:
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        if mode is None:
-            if os.name != "nt":
-                os.chmod(tmp, _new_file_mode(real))
-        else:
+            if mode is None and hasattr(os, "fchmod") and os.name != "nt":
+                os.fchmod(f.fileno(), _new_file_mode(real))
+        if mode is not None:
             os.chmod(tmp, mode)
             if owner and hasattr(os, "chown") and os.name != "nt":
                 try:
