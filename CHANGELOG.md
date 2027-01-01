@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.39.6
+
+- **Every step has a readable name.** The step list could show the internal, Polish name of a tool that runs on the DomaAI server, such as "umiejetnosci", even with Codo in English. Codo now shows the description the server sends in your language, for example "Checking skills".
+
 ## 0.39.5
 
 - **Teams use far less of your plan.** Members and the lead no longer wake each other to acknowledge messages; only a question or a message from you starts a new turn. A small goal is one task, and the review that runs by itself is no longer planned a second time.

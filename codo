@@ -49,7 +49,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.39.5"
+VERSION = "0.39.6"
 APP_NAME = "Codo"
 PROJECT_NOTES = "Codo.md"        # pamięć projektu; DOMAAI.md czytany dla zgodności
 DEFAULT_API_URL = "https://bymadd.pl"
@@ -2218,7 +2218,7 @@ _TOOL_KIND = {
     "deep_research": "search", "git_status": "git", "plan_write": "plan", "plan_update": "plan",
     "plan_status": "plan", "preview": "preview", "render": "preview", "smart_preview": "preview",
     "restore": "undo", "backups": "undo", "diff": "diff", "wtyczka": "skill", "pamiec": "memory",
-    "local_skill": "skill", "skill_save": "skill",
+    "local_skill": "skill", "skill_save": "skill", "umiejetnosci": "skill",
     "upload_image": "image", "generate_image": "image", "python": "code", "code_interpreter": "code",
     "server_studio": "file", "find_files": "search", "file_op": "file", "web_fetch": "web", "photos": "image",
     "process": "run",
@@ -12368,6 +12368,21 @@ _FULL_DETAIL = {"run_command": "command", "install": "packages", "run_app": "com
                 "run_code": "code", "app_use": "code"}
 
 
+def _server_tool_label(tool: str, data: dict) -> str:
+    """Nazwa kroku wykonanego na serwerze DomaAI: nasz czasownik, a dla narzędzia spoza tabeli opis
+    z serwera (`etykieta`, `label`), który przychodzi w języku okna. Surowa nazwa („umiejetnosci”,
+    01.01.2027) dopiero, gdy serwer żadnego opisu nie przysłał."""
+    if tool in _TOOL_VERBS:
+        return _TOOL_VERBS[tool]
+    for key in ("etykieta", "label"):
+        text = " ".join(_terminal_text(str(data.get(key) or "")).split()).rstrip(".… ")
+        while text and not text[0].isalnum():   # starsze opisy zaczynały się od emoji
+            text = text[1:]
+        if text and text != tool:
+            return text[:80]
+    return tool.replace("_", " ")
+
+
 def _tool_header(name: str, args: dict) -> str:
     verb = _TOOL_VERBS.get(name, name)
     if name in _FULL_DETAIL:
@@ -13899,7 +13914,7 @@ def lopus_turn(creds, messages, model, auto_yes, mode):
                 tool = str(data.get("tool") or "")
                 if tool and tool != "server_studio":
                     args = data.get("args") if isinstance(data.get("args"), dict) else {}
-                    label = _TOOL_VERBS.get(tool, tool.replace("_", " "))
+                    label = _server_tool_label(tool, data)
                     hint = _terminal_text(_tool_hint(tool, args))
                     LIVE.status(label + (" " + hint if hint else ""))
                     if event == "react_tool_call":

@@ -116,6 +116,35 @@ class TuraLopusa(unittest.TestCase):
         self.assertEqual(cli.SESSION["turn_error"], 402)
 
 
+class NazwyKrokowSerwera(unittest.TestCase):
+    """0.39.6: w angielskim oknie lista kroków pokazywała surową nazwę narzędzia serwera „umiejetnosci”."""
+
+    def naglowki(self, lang, *frames):
+        seen = []
+        with patch.object(cli, "_LopusBridge", Most), patch.object(cli, "device_access_token", lambda force=False: "t"), \
+                patch.object(cli, "api_call", lambda *_a, **_k: {}), patch.object(cli, "_LANG", [lang]), \
+                patch.object(cli.LIVE, "tool_begin", lambda header, *_a, **_k: seen.append(cli._plain(header))), \
+                patch.object(cli.urllib.request, "urlopen", lambda *_a, **_k: io.BytesIO(sse(*frames))), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(cli.lopus_turn(None, [{"role": "user", "content": "x"}], "lopus-pro", False, "ask"))
+        return seen
+
+    def test_opis_z_serwera_zamiast_surowej_nazwy(self):
+        for lang, opis in (("en", "Checking skills"), ("pl", "Sprawdzam umiejętności")):
+            seen = self.naglowki(lang, ("react_tool_call", {"tool": "umiejetnosci", "etykieta": opis}),
+                                 ("react_tool_result", {"tool": "umiejetnosci", "result_preview": "{}"}),
+                                 ("done", {"answer": "ok"}))
+            self.assertEqual(seen, [opis])
+
+    def test_etykieta(self):
+        f = cli._server_tool_label
+        self.assertEqual(f("sklep_info", {"label": "🛒 Checking the store..."}), "Checking the store")
+        self.assertEqual(f("nowe_narzedzie", {}), "nowe narzedzie")
+        self.assertEqual(f("nowe_narzedzie", {"label": "nowe_narzedzie"}), "nowe narzedzie")
+        self.assertNotIn("\x1b", f("x", {"etykieta": "\x1b[31mReading\x1b[0m"}))
+        self.assertEqual(f("web_search", {"etykieta": "inne"}), cli._TOOL_VERBS["web_search"])
+
+
 class FakeProc:
     def __init__(self, _d, member, q, _mode):
         self.m, self.q, self.sent, self.dead = member, q, [], False
