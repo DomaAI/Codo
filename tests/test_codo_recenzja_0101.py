@@ -43,7 +43,7 @@ class Most:
 @unittest.skipIf(os.name == "nt", "prawa POSIX")
 class PrawaPlikow(unittest.TestCase):
     def setUp(self):
-        self.d = Path(tempfile.mkdtemp())
+        self.d = Path(tempfile.mkdtemp()).resolve()   # macOS: /var to dowiązanie do /private/var
 
     def mode(self, p):
         return stat.S_IMODE(p.stat().st_mode)
