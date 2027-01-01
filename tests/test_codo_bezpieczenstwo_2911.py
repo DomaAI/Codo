@@ -13,7 +13,6 @@ _sys.path.insert(0, str(Path(__file__).resolve().parent))
 import izolacja  # noqa: E402,F401  pusty HOME i DOMA_CONFIG_DIR przed załadowaniem codo (#60)
 from unittest.mock import patch
 
-os.environ["CODO_MADDLABS_DIRECT"] = "1"
 os.environ["DOMA_CONFIG_DIR"] = tempfile.mkdtemp(prefix="codo-test-cfg-")
 os.environ["DOMA_API_URL"] = "http://127.0.0.1:9"
 os.environ["DOMA_NO_SYNC"] = "1"

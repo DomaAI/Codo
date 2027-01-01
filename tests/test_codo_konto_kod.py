@@ -140,7 +140,7 @@ def serwer(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "API_URL", f"http://127.0.0.1:{httpd.server_address[1]}")
     for name, file in (("CONFIG_DIR", tmp_path), ("CRED_FILE", tmp_path / "credentials.json"),
                        ("DEVICE_FILE", tmp_path / "device.json"), ("SETTINGS_FILE", tmp_path / "settings.json"),
-                       ("MADDLABS_FILE", tmp_path / "maddlabs.json"), ("ACCOUNT_FILE", tmp_path / "account.json"),
+                       ("ACCOUNT_FILE", tmp_path / "account.json"),
                        ("AGENT_FILE", tmp_path / "agent.json")):
         monkeypatch.setattr(cli, name, file)
     for fn in ("_app_catalog", "_app_models", "_app_limits"):

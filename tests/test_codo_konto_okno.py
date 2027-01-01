@@ -87,7 +87,6 @@ class Atrapa:
 def okno(tmp_path, monkeypatch):
     for name, file in (("CONFIG_DIR", tmp_path), ("CRED_FILE", tmp_path / "credentials.json"),
                        ("DEVICE_FILE", tmp_path / "device.json"), ("SETTINGS_FILE", tmp_path / "settings.json"),
-                       ("MADDLABS_FILE", tmp_path / "maddlabs.json"),
                        ("ACCOUNT_FILE", tmp_path / "account.json")):
         monkeypatch.setattr(cli, name, file)
     for fn in ("_app_status", "_app_catalog", "_app_models", "_app_limits"):
