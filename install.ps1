@@ -398,7 +398,7 @@ if ((Test-Path -LiteralPath $wingetLinks) -and -not (($env:Path -split ";") -con
 Write-Host ""
 if ($script:Pl) {
     Say "Zaczynamy"
-    Write-Host "  codo login        zaloguj sie: konto MaddLabs, konto DomaAI albo wlasny klucz API"
+    Write-Host "  codo login        zaloguj sie: konto DomaAI albo wlasny klucz API"
     Write-Host "  cd twoj-projekt   przejdz do folderu z kodem"
     Write-Host "  codo              rozmawiaj z agentem w tym folderze"
     Write-Host ""
@@ -412,7 +412,7 @@ if ($script:Pl) {
     Note "Ponowna instalacja: $InstallCmd"
 } else {
     Say "Get started"
-    Write-Host "  codo login        sign in: MaddLabs account, DomaAI account or your own API key"
+    Write-Host "  codo login        sign in: DomaAI account or your own API key"
     Write-Host "  cd your-project   go to the folder with your code"
     Write-Host "  codo              talk to the agent in this folder"
     Write-Host ""

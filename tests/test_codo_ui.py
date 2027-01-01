@@ -1217,7 +1217,7 @@ class TestLogoDostawcow(unittest.TestCase):
         "x-ai/grok-4.7": "grok.com", "grok-4": "grok.com", "@xai/grok-4": "grok.com",
         "mistral/codestral-latest": "mistral.ai", "codestral-latest": "mistral.ai", "magistral-medium": "mistral.ai",
         "devstral-small-2507": "mistral.ai", "mistral-large-latest": "mistral.ai", "open-mixtral-8x22b": "mistral.ai",
-        "madd-llm/bielik-11b-v3": "bielik.ai", "bielik-11b-v3": "bielik.ai", "ark-eu/seed-2-0-lite-260428": "seed.bytedance.com",
+        "bielik-11b-v3": "bielik.ai", "ark-eu/seed-2-0-lite-260428": "seed.bytedance.com",
         "deepseek-chat": "deepseek.com", "deepseek/deepseek-r1": "deepseek.com", "qwen3-coder": "qwen.ai",
         "@groq/llama-3.3-70b-versatile": "llama.com", "meta-llama/llama-4-maverick": "llama.com",
         "@openrouter/moonshotai/kimi-k2": "kimi.com", "kimi-k2-instruct": "kimi.com",

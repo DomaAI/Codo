@@ -14,8 +14,6 @@ import unittest
 from unittest.mock import patch
 
 # Testy lokalnego agenta nie mogą zależeć od logowania na maszynie, na której biegną
-# (MaddLabs + konto DomaAI kierowałoby turę do serwera).
-__import__("os").environ["CODO_MADDLABS_DIRECT"] = "1"
 # Konfiguracja, adres API i synchronizacja ustalają się przy imporcie: bez tego testy czytały prawdziwe
 # ~/.config/doma (model lopus → tura szła do serwera na prod z tokenem urządzenia; 26.11.2026).
 os.environ["DOMA_CONFIG_DIR"] = tempfile.mkdtemp(prefix="codo-test-cfg-")
@@ -244,42 +242,16 @@ class Codo017Tests(unittest.TestCase):
         with self.assertRaises(cli.ApiError):
             cli._read_step_stream(iter([b'{"t":"d","text":"urwane"}\n']))
 
-    def test_plan_limit_switches_to_qwen_and_keeps_working(self):
-        models = ([("anthropic/claude-fable-5-2", "Fable", "base"), ("madd-llm/qwen4-35b-a3b", "Qwen4-35B-A3B", "free")], None)
-        err = cli.ApiError(402, {"code": "INSUFFICIENT_CREDITS", "detail": "Budżet się wyczerpał. Odnowi się 1.01 o 00:00."})
-        with patch.object(cli, "provider", return_value="domaai"), patch.object(cli, "fetch_models", return_value=models):
-            with contextlib.redirect_stdout(io.StringIO()) as out:
-                self.assertEqual(cli._limit_fallback(err, "anthropic/claude-fable-5-2"), "madd-llm/qwen4-35b-a3b")
-            self.assertIn("Pracuję dalej na Qwen4-35B-A3B", out.getvalue())
-            self.assertIn("Odnowi się 1.01", out.getvalue())
-            self.assertIsNone(cli._limit_fallback(err, "madd-llm/qwen4-35b-a3b"))
-            self.assertIsNone(cli._limit_fallback(cli.ApiError(403, "x"), "anthropic/claude-fable-5-2"))
-        cli.SESSION.pop("limit_fallback", None)
-
-    def test_provider_outage_switches_to_qwen_and_tells_the_window(self):
-        # 11.12.2026: brak salda u Anthropic = 502 przy każdym Claude; okno pisało „Codo zakończyło bez odpowiedzi”.
-        models = ([("anthropic/claude-opus-5-5", "Opus", "base"), ("madd-llm/qwen4-35b-a3b", "Qwen4-35B-A3B", "free")], None)
-        err = cli.ApiError(502, "Model chwilowo niedostępny — spróbuj ponownie.")
-        events = []
-        had_model = cli.SESSION.get("model")
-        with patch.object(cli, "provider", return_value="domaai"), patch.object(cli, "fetch_models", return_value=models), \
-                patch.object(cli, "_app_emit", side_effect=lambda kind, **d: events.append((kind, d))):
-            with contextlib.redirect_stdout(io.StringIO()) as out:
-                self.assertEqual(cli._limit_fallback(err, "anthropic/claude-opus-5-5"), "madd-llm/qwen4-35b-a3b")
-            self.assertIn("Qwen4-35B-A3B", out.getvalue())
-            self.assertEqual(events[0][0], "fallback")
-            self.assertEqual(events[0][1]["model"], "madd-llm/qwen4-35b-a3b")
-            self.assertIsNone(cli._limit_fallback(cli.ApiError(400, "zła prośba"), "anthropic/claude-opus-5-5"))
-        cli.SESSION.pop("limit_fallback", None)
-        cli.SESSION.pop("model", None) if had_model is None else cli.SESSION.__setitem__("model", had_model)
-
-    def test_window_falls_back_to_qwen_without_a_chosen_backup(self):
-        with patch.object(cli, "load_settings", return_value={}), patch.object(cli, "provider", return_value="domaai"):
-            self.assertEqual(cli._backup_brain(502, {"anthropic/claude-opus-5-5"}), "madd-llm/qwen4-35b-a3b")
-            self.assertIsNone(cli._backup_brain(502, {"anthropic/claude-opus-5-5", "madd-llm/qwen4-35b-a3b"}))
-            self.assertIsNone(cli._backup_brain(400, {"anthropic/claude-opus-5-5"}))
-        with patch.object(cli, "load_settings", return_value={"backup_brain_off": True}):
-            self.assertIsNone(cli._backup_brain(502, {"anthropic/claude-opus-5-5"}))
+    def test_no_hidden_backup_model(self):
+        # 01.01.2027: Qwen4 wycofany; bez zapasu wybranego przez użytkownika Codo nie zmienia modelu po cichu.
+        self.assertFalse(hasattr(cli, "_LIMIT_FALLBACK_MODEL"))
+        with patch.object(cli, "provider", return_value="domaai"):
+            for st in ({}, {"backup_brain_off": True}, {"backup_brain": "madd-llm/qwen4-35b-a3b"}):
+                with patch.object(cli, "load_settings", return_value=st):
+                    for err in (402, 429, 502):
+                        self.assertIsNone(cli._backup_brain(err, {"anthropic/claude-opus-5-5"}))
+            with patch.object(cli, "load_settings", return_value={"backup_brain": "openai/gpt-6-luna"}):
+                self.assertEqual(cli._backup_brain(502, {"lopus-pro"}), "openai/gpt-6-luna")
 
     def test_step_stream_counts_tokens_live_including_thinking(self):
         before = cli.LIVE.tokens
@@ -398,7 +370,7 @@ if __name__ == "__main__":
 
 
 class Codo019Tests(unittest.TestCase):
-    """0.19.0 (12.11.2026): MaddLabs + aplikacja DomaAI, zabezpieczenia zdalnego sterowania."""
+    """0.19.0 (12.11.2026): aplikacja DomaAI, zabezpieczenia zdalnego sterowania."""
 
     def test_remote_always_is_one_time_consent(self):
         import threading
@@ -424,13 +396,13 @@ class Codo019Tests(unittest.TestCase):
                 patch.object(cli, "load_creds", return_value=None), \
                 patch.object(cli, "_tty", return_value=True), patch.object(cli.sys.stdin, "isatty", return_value=True), \
                 patch.object(cli, "_pick", return_value="tak"), patch.object(cli, "panel"), \
-                patch.object(cli, "load_settings", return_value={"provider": "maddlabs"}), \
+                patch.object(cli, "load_settings", return_value={"provider": "endpoint"}), \
                 patch.object(cli, "_set_provider") as setp, \
                 patch.object(cli, "login", side_effect=lambda: (state.update(linked=True), fake_login())[1]), \
                 contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(cli.link_domaai_app())
         self.assertEqual(calls, ["login"])
-        setp.assert_called_once_with("maddlabs")
+        setp.assert_called_once_with("endpoint")
         with patch.object(cli, "load_device", return_value=None), patch.object(cli, "load_creds", return_value=None), \
                 patch.object(cli, "_tty", return_value=True), patch.object(cli.sys.stdin, "isatty", return_value=True), \
                 patch.object(cli, "_pick", return_value="nie"), patch.object(cli, "panel"), \

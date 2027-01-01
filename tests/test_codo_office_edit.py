@@ -20,7 +20,6 @@ import izolacja  # noqa: E402,F401  pusty HOME i DOMA_CONFIG_DIR przed załadowa
 from unittest.mock import patch
 from xml.dom import minidom
 
-os.environ["CODO_MADDLABS_DIRECT"] = "1"
 os.environ["DOMA_CONFIG_DIR"] = tempfile.mkdtemp(prefix="codo-test-cfg-")
 os.environ["DOMA_API_URL"] = "http://127.0.0.1:9"
 os.environ["DOMA_NO_SYNC"] = "1"

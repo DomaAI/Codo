@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.39.5
+
+- **Teams use far less of your plan.** Members and the lead no longer wake each other to acknowledge messages; only a question or a message from you starts a new turn. A small goal is one task, and the review that runs by itself is no longer planned a second time.
+- **The team shows what it used.** The usage of DomaAI models is counted while the team works and in the final summary. It used to say 0%.
+- **Codo waits when the server asks it to slow down.** Too many requests in a minute used to switch the task to another model, which could fail. Codo now waits and stays with the model you chose.
+- **No hidden backup model.** The Qwen4 and MaddLabs services are closed, so Codo no longer offers them or falls back to them. A backup model is used only when you pick one.
+- **New files follow your umask.** Files that Codo creates in a project had the mode 0600; with umask 022 they are now 0644. Settings and keys of Codo stay private.
+- **Teams in English.** Built-in team templates, their tasks and the work of the members no longer appear in Polish.
+- **The team says where it works.** Members edit only their own copies of the project; nothing reaches your folder before `codo team apply`. This is now stated at the start.
+- **README stays current.** When Codo adds or changes an option of your program and the README describes its use, it updates the README too.
+
 ## 0.39.4
 
 - **`codo ui` says why it closed.** The last line now gives the reason: the tab was closed, the shell that started it ended (SIGHUP), or the process received another signal. If no browser had connected yet, it also tells you how to keep Codo running.

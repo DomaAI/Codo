@@ -27,7 +27,6 @@ from codo_atrapy import atrapa, zakoncz  # noqa: E402
 
 _CFG = tempfile.mkdtemp(prefix="codo-konta-")
 os.environ["DOMA_CONFIG_DIR"] = _CFG
-os.environ["CODO_MADDLABS_DIRECT"] = "1"
 os.environ["DOMA_API_URL"] = "http://127.0.0.1:9"
 _loader = importlib.machinery.SourceFileLoader(
     "codo_konta_agenci", str(Path(os.environ.get("CODO_FILE") or Path(__file__).resolve().parents[1] / "static/cli/doma")))
@@ -569,22 +568,10 @@ class CodoAppServerTests(unittest.TestCase):
 
 
 class CodoFirstRunLoginTests(unittest.TestCase):
-    """Pierwszy start bez konta: MaddLabs z darmowym startem na górze listy."""
-
-    def test_first_run_puts_maddlabs_free_credits_first(self):
-        found = [("claude", "/usr/bin/claude")]
-        ways = cli._login_ways(True, found)
-        self.assertEqual([k for k, _ in ways][:4], ["maddlabs", "endpoint", "agent", "domaai"])
-        self.assertIn(cli._L("Zaloguj się kontem MaddLabs: darmowy start"), ways[0][1])
-        self.assertEqual(len(ways), len(cli._LOGIN_WAYS) + 1)
-
-    def test_logged_in_keeps_regular_order(self):
-        ways = cli._login_ways(False, [])
-        self.assertEqual(ways, list(cli._LOGIN_WAYS))
-
-    def test_english_label(self):
-        self.assertEqual(cli._EN["Zaloguj się kontem MaddLabs: darmowy start"],
-                         "Sign in with MaddLabs: free to start")
+    def test_ways_start_with_domaai_account(self):
+        ways = cli._login_ways([("claude", "/usr/bin/claude")])
+        self.assertEqual([k for k, _ in ways], ["domaai", "endpoint", "agent"])
+        self.assertEqual(cli._login_ways([]), list(cli._LOGIN_WAYS))
 
 
 if __name__ == "__main__":

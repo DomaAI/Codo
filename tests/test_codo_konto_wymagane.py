@@ -44,8 +44,7 @@ def run_main(*argv, stdin=None):
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="codo-konto-"))
-        files = {"CRED_FILE": "credentials.json", "DEVICE_FILE": "device.json", "ACCOUNT_FILE": "account.json",
-                 "MADDLABS_FILE": "maddlabs.json"}
+        files = {"CRED_FILE": "credentials.json", "DEVICE_FILE": "device.json", "ACCOUNT_FILE": "account.json"}
         self.patches = [patch.object(cli, k, self.tmp / v) for k, v in files.items()]
         self.patches.append(patch.object(cli, "agents_available", return_value=[]))
         for p in self.patches:
@@ -124,14 +123,14 @@ class Bramka(Base):
 class MenuLogowania(Base):
     def test_inne_zrodlo_modeli_najpierw_wymaga_konta(self):
         with patch.object(cli, "login_konto_domaai", return_value=1) as lg, \
-                patch.object(cli, "login_maddlabs_key", side_effect=AssertionError):
+                patch.object(cli, "login_endpoint", side_effect=AssertionError):
             self.assertEqual(cli.login_menu("api"), 1)
         lg.assert_called_once()
 
     def test_z_kontem_menu_idzie_dalej(self):
         self.konto()
         with patch.object(cli, "login_konto_domaai", side_effect=AssertionError), \
-                patch.object(cli, "login_maddlabs_key", return_value=0):
+                patch.object(cli, "login_endpoint", return_value=0):
             self.assertEqual(cli.login_menu("api"), 0)
 
     def test_login_email_to_logowanie_kodem(self):

@@ -515,7 +515,7 @@ esac
 echo
 if [ "$PL" = 1 ]; then
   say "Zaczynamy"
-  echo "  codo login        zaloguj się: konto MaddLabs, konto DomaAI albo własny klucz API"
+  echo "  codo login        zaloguj się: konto DomaAI albo własny klucz API"
   echo "  cd twój-projekt   przejdź do folderu z kodem"
   echo "  codo              rozmawiaj z agentem w tym folderze"
   echo
@@ -528,7 +528,7 @@ if [ "$PL" = 1 ]; then
   note "W rozmowie: /help pokazuje wszystkie komendy. Ponowna instalacja: $INSTALL_CMD"
 else
   say "Get started"
-  echo "  codo login        sign in: MaddLabs account, DomaAI account or your own API key"
+  echo "  codo login        sign in: DomaAI account or your own API key"
   echo "  cd your-project   go to the folder with your code"
   echo "  codo              talk to the agent in this folder"
   echo
